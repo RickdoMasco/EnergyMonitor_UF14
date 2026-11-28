@@ -1,5 +1,7 @@
 package it.energymonitor.backend.service;
 
+import it.energymonitor.backend.api.BackendController.loginRequest;
+import it.energymonitor.backend.api.BackendController.tokenResponse;
 import it.energymonitor.backend.api.BackendRequests.CreateMeasurement;
 import it.energymonitor.backend.api.BackendRequests.CreateSimulator;
 import it.energymonitor.backend.api.BackendRequests.CreateUser;
@@ -26,6 +28,8 @@ import it.energymonitor.backend.persistence.repository.UserRoleRepository;
 
 
 import lombok.RequiredArgsConstructor;
+
+import java.security.Key;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -45,6 +49,8 @@ public class BackendService {
 	private final UserRepository userRepo;
 	private final RoleRepository roleRepo; 
 	private final UserRoleRepository userRoleRepo; 
+
+	private final JwtService JWT;
 
     
 	public SensorSimulator createSimulator(CreateSimulator request) {
@@ -91,20 +97,39 @@ public class BackendService {
 		return toUserRole(userRole);
 	}
 	
-	
-	public User login (CreateUser request){
+
+	/**
+	 * @param request un oggetto che segue la strutta del DTO di richiesta esclusivo per il login (definito dentro BackendController.java)
+	 * @return un oggetto di tipo tokenResponse che rappresenta il token restituito al client
+	 */
+	public tokenResponse login (loginRequest request){
 		UserEntity userExist = userRepo.findByEmail(request.email())
 			.orElseThrow(() -> new ResponseStatusException(
 				HttpStatus.UNAUTHORIZED, "Email o password errati"));
-		
-		if (!Objects.equals(userExist.getPasswordHash(), request.password())) {
+	
+		String password =  request.password();
+		if (!password.equals(userExist.getPasswordHash())) {
 			throw new ResponseStatusException(
 					HttpStatus.UNAUTHORIZED, "Email o password errati"
         	);
    		}
-		return toUser(userExist);
+		
+		//Ricerca del ruolo dell'utente a cui deve venire generato il token:
+		UserRoleEntity userExistRole = userRoleRepo.findByUserId(userExist.getId());
+
+		String userRole = userExistRole.getRole().getName();
+
+
+		//Generazione del token per quell'utente:
+		String token = JWT.CreateJWT(request.email(), userRole);
+		
+		//Restituisco il token al client:
+		return new tokenResponse(token, "Bearer");
+
+		// return toUser(userExist);
 	}
 		
+
 	public Measurement createMeasurement(CreateMeasurement request) {
 		requireRequest(request);
 		if (request.simulatorId() == null) {

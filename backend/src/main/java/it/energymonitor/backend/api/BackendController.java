@@ -26,6 +26,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class BackendController {
 
+	/**
+	 * loginRequest, DTO di ingresso esclusivo solo per il login
+	 * @param username
+	 * @param password
+	*/
+	public record loginRequest(String email, String password) {};
+
+
+	/**
+	 * tokenResponse, il token restituito al Client dopo che le credenziali sono state validate
+	 * @param accessToken
+	 * @param tokenType
+	*/
+	public record tokenResponse(String accessToken, String tokenType) {};
+
+
 	private final BackendService service;
 
 	@PostMapping("/simulators")
@@ -54,7 +70,7 @@ public class BackendController {
 	} 
 	
 	@PostMapping("/login")
-	public User login(@RequestBody CreateUser request){
+	public tokenResponse login(@RequestBody loginRequest request){
 		return service.login(request);
 	}
 	

@@ -12,7 +12,7 @@ import { RouterLink } from '@angular/router';
 import { AddNewUser } from '../add-new-user/add-new-user';
 
 @Component({
-    imports: [CommonModule, ButtonDirective, RouterLink, DialogModule, InputTextModule, ToastModule, ReactiveFormsModule, AddNewUser],
+    imports: [CommonModule, ButtonDirective, RouterLink, DialogModule, InputTextModule, ToastModule, ReactiveFormsModule],
     selector: 'home-page',
     templateUrl: 'home-page.html',
     standalone: true,

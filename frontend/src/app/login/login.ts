@@ -11,7 +11,7 @@ import { CommonModule } from '@angular/common';
 import { homePage } from '../home-page/home-page';
 
 @Component({
-  imports: [RouterLink, ReactiveFormsModule, FormsModule, InputTextModule, ButtonDirective, CommonModule],
+  imports: [ReactiveFormsModule, FormsModule, InputTextModule, ButtonDirective, CommonModule],
   selector: 'app-login',
   styleUrl: './login.css',
   templateUrl: './login.html',

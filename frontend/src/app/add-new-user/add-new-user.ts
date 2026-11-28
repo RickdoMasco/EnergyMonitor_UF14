@@ -13,7 +13,7 @@ import { OnInit } from '@angular/core';
 
 
 @Component({
-  imports: [CommonModule, RouterLink, ReactiveFormsModule, ButtonDirective, InputTextModule, FormsModule, SelectModule],
+  imports: [CommonModule, ReactiveFormsModule, ButtonDirective, InputTextModule, FormsModule, SelectModule],
   selector: 'app-add-new-user',
   styleUrl: './add-new-user.css',
   templateUrl: './add-new-user.html',

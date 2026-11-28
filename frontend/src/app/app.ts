@@ -4,7 +4,7 @@ import { ButtonDirective } from 'primeng/button';
 
 
 @Component({
-  imports: [RouterOutlet, ButtonDirective],
+  imports: [RouterOutlet],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

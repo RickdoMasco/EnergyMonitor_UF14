@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import it.energymonitor.backend.persistence.entity.UserRoleId;
+
 import it.energymonitor.backend.persistence.entity.UserRoleEntity;
 
 
@@ -13,4 +14,6 @@ public interface UserRoleRepository extends JpaRepository<UserRoleEntity, UserRo
     List<UserRoleEntity> findAll(); //restituisce l'intera tabella "UserRole"
     
     Optional<UserRoleEntity> findById(UserRoleId id); //restituisce, tra tutti i record della tabella "UserRole", il record la cui chiave primaria corrisponde a quella data come parametro
+
+    UserRoleEntity findByUserId(Long userId);
 }
