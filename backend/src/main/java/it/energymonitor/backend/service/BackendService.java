@@ -115,7 +115,9 @@ public class BackendService {
    		}
 		
 		//Ricerca del ruolo dell'utente a cui deve venire generato il token:
-		UserRoleEntity userExistRole = userRoleRepo.findByUserId(userExist.getId());
+		UserRoleEntity userExistRole = userRoleRepo.findByUser(userExist)
+			.orElseThrow(() -> new ResponseStatusException(
+				HttpStatus.UNAUTHORIZED, "Email o password errati"));
 
 		String userRole = userExistRole.getRole().getName();
 
