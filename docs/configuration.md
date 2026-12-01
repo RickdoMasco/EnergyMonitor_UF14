@@ -89,6 +89,34 @@ $env:POSTGRES_USER = "energymonitor"; $env:POSTGRES_PASSWORD = "<password>"
 
 Le variabili d'ambiente del sistema prevalgono sui valori dei file `config/*.env`.
 
+### Integrazione end-to-end
+
+Verificata il 01/12/2026 in entrambi gli ambienti, con lo stesso codice e
+senza ricompilare: cambia solo la configurazione.
+
+| Passo              | DEV                                                                                  | TEST                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Ingresso           | `ng serve` su `http://localhost:4200`, `/api` inoltrato dal proxy a `localhost:8080` | Ingress `https://energymonitor.local:8443`, `/api` instradato al Service del backend                             |
+| Frontend           | pagina **Sensori attivi** aperta nel browser: mostra il dispositivo `192.168.1.10`   | `GET /` → `200 text/html`                                                                                        |
+| Backend → database | `GET /api/simulators` dal frontend → `200`, dati di `energymonitor`                  | `POST /api/simulators` e `POST /api/measurements` → `201`; `GET /api/simulators` riporta `lastOutcome: ACCEPTED` |
+| Database usato     | `energymonitor`                                                                      | `energymonitor_test`                                                                                             |
+
+Separazione dei dati: il dispositivo `AA:BB:CC:20:00:01`, registrato in TEST
+attraverso l'Ingress, è presente in `energymonitor_test` (1 riga) e assente in
+`energymonitor` di DEV (0 righe):
+
+```powershell
+docker exec energymonitor-postgres sh -c 'psql -U "$POSTGRES_USER" -d energymonitor_test -Atc "select count(*) from sensor_simulators where mac_address = ''AA:BB:CC:20:00:01''"'
+```
+
+Durante la prova DEV è emerso un secondo guasto, non voluto: il proxy di
+`ng serve` riceveva `404` da nginx e il backend non partiva
+(`Port 8080 was already in use`). La causa era un `kubectl port-forward`
+dell'Ingress lasciato aperto sulla stessa porta. Chiuso il port-forward, la
+catena ha risposto correttamente. Prima di avviare il backend in DEV,
+controllare che nessun port-forward usi la porta 8080; per l'Ingress basta
+la 8443 indicata in [deployment.md](deployment.md).
+
 ### Test automatici
 
 Non usano nessuno dei due ambienti. Gli unit test non hanno database, i test

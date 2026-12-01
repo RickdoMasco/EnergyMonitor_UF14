@@ -24,7 +24,14 @@ né il cluster Kubernetes né l'Ingress Controller.
 - `docker` e `kubectl` disponibili nel terminale.
 - Ingress Controller NGINX installato nel cluster nel namespace
   `ingress-nginx`. Il file `k8s/ingress.yaml` configura solo la risorsa
-  applicativa Ingress, non installa il controller.
+  applicativa Ingress, non installa il controller. Se manca, si installa una
+  volta per cluster dal manifest ufficiale, alla versione usata nei test:
+
+    ```powershell
+    kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/cloud/deploy.yaml
+    kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
+    ```
+
 - File `config/dev.env` configurato. Se non esiste, dalla root del repository
   copiare `.env.example` in `config/dev.env` e impostare i valori PostgreSQL
   come descritto in [docs/configuration.md](docs/configuration.md).

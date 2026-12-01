@@ -182,9 +182,24 @@ out`. Verifica: `UP`, e il secondo MAC in altro formato ora riceve
    C7). `rollout status` → `successfully rolled out`, `/actuator/health` →
    `UP`, `GET /api/simulators` → `200`, nessun `ERROR` nei log.
 
-**Da completare:** verifica via Ingress in HTTPS (§2) e verifica di una
-richiesta con host sbagliato (atteso `404` dall'Ingress). Il cluster usato
-per questo test non aveva ancora il controller `ingress-nginx` installato.
+6. **Verifica attraverso l'Ingress**, eseguita dopo aver installato il controller
+   `ingress-nginx` (`controller-v1.12.1`, vedi [K8S_README.md](../K8S_README.md)),
+   con `port-forward` su 8443 (HTTPS) e 8080 (HTTP):
+
+    | Richiesta                                                  | Atteso                 | Ottenuto                                         |
+    | ---------------------------------------------------------- | ---------------------- | ------------------------------------------------ |
+    | `https://energymonitor.local:8443/`                        | pagina del frontend    | `200 text/html`                                  |
+    | `https://energymonitor.local:8443/api/simulators`          | JSON dal backend       | `200`, lista dei dispositivi di TEST             |
+    | `http://energymonitor.local:8080/`                         | redirect a HTTPS       | `308` → `https://energymonitor.local/`           |
+    | `https://altro.local:8443/api/simulators` (host sbagliato) | rifiutata              | `404`                                            |
+    | `https://127.0.0.1:8443/api/simulators` (nessun host)      | rifiutata              | `404`                                            |
+    | certificato presentato per `energymonitor.local`           | il nostro, self-signed | `CN=energymonitor.local`, SAN DNS, TLS 1.3       |
+    | certificato presentato per un host sconosciuto             | quello di default      | `Kubernetes Ingress Controller Fake Certificate` |
+
+    Il certificato è stato letto con
+    `openssl s_client -connect 127.0.0.1:8443 -servername energymonitor.local`.
+    Il percorso completo frontend → backend → database di TEST attraverso
+    l'Ingress è verificato in [configuration.md](configuration.md#integrazione-end-to-end).
 
 ## 6. Checklist di rilascio
 
