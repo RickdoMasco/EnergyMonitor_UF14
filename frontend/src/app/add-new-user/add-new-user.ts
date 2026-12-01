@@ -37,11 +37,10 @@ export class AddNewUser implements OnInit{
         if (this.formUser.invalid) { this.formUser.markAllAsTouched(); return; }
         this.http.post('/api/user', this.formUser.value).subscribe({
             next: () => {
-                console.log("La richiesta è stata fatta");
                 this.messageService.add({
                     severity: 'success',
-                    summary: 'OK',
-                    detail:'Utente salvato con successo',
+                    summary: 'Utente salvato con successo',
+                    detail: "Email: " + this.formUser.value.email + " Ruolo: " + this.formUser.value.roleId,
                     life: 6000
                 })
             },
@@ -63,13 +62,6 @@ export class AddNewUser implements OnInit{
     getRoles(){
         this.http.get('/api/roles').subscribe({
             next: (response: any) => {
-                console.log("La richiesta per i ruoli è stata fatta");
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'OK',
-                    detail:'Ruoli recuperati con successo',
-                    life: 6000
-                })
                 for (let i = 0; i < response.length; i++){
                     console.log("Ruolo: " + response[i].name + " con id:" + response[i].id + " aggiunto alla lista");
                     this.Roles[i] = response[i];
