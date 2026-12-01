@@ -89,14 +89,21 @@ uno.
 | `Manager`       | Responsabile         |
 | `Operator`      | Operatore energetico |
 
-| Endpoint                 | Chi può chiamarlo                                       |
-| ------------------------ | ------------------------------------------------------- |
-| `POST /api/login`        | chiunque                                                |
-| `GET /api/simulators`    | qualsiasi utente autenticato                            |
-| `POST /api/simulators`   | `Administrator`                                         |
-| `POST /api/user`         | `Administrator`                                         |
-| `GET /api/roles`         | `Administrator`                                         |
-| `POST /api/measurements` | i dispositivi, senza token utente (vedi nota qui sotto) |
+Matrice dei permessi. È la stessa regola scritta nel codice con le annotazioni
+`@RequireRole` di `BackendController` e verificata da `AuthApiTests`: se cambia
+una, va cambiata l'altra.
+
+| Endpoint                 | Senza token | Operatore (`Operator`) | Responsabile (`Manager`) | Amministratore (`Administrator`) |
+| ------------------------ | ----------- | ---------------------- | ------------------------ | -------------------------------- |
+| `POST /api/login`        | sì          | sì                     | sì                       | sì                               |
+| `GET /api/simulators`    | no, `401`   | sì                     | sì                       | sì                               |
+| `POST /api/simulators`   | no, `401`   | no, `403`              | no, `403`                | sì                               |
+| `POST /api/user`         | no, `401`   | no, `403`              | no, `403`                | sì                               |
+| `GET /api/roles`         | no, `401`   | no, `403`              | no, `403`                | sì                               |
+| `POST /api/measurements` | sì          | sì                     | sì                       | sì                               |
+
+Un endpoint nuovo sotto `/api` senza annotazione richiede comunque un token
+valido e accetta qualsiasi ruolo.
 
 `POST /api/measurements` è chiamato dal generatore di dati, che non è un
 utente: resta fuori dal login. L'autenticazione della sorgente (token per
