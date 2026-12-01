@@ -36,6 +36,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -53,6 +54,7 @@ public class BackendService {
 	private final UserRoleRepository userRoleRepo; 
 
 	private final JwtService JWT;
+	private final PasswordEncoder passwordEncoder;
 
     
 	public SensorSimulator createSimulator(CreateSimulator request) {
@@ -96,7 +98,7 @@ public class BackendService {
 
 		RoleEntity role = roleRepo.findById(roleId).orElseThrow(() -> new RuntimeException("Ruolo non trovato con id: " + roleId));
 
-		UserEntity user = userRepo.save(new UserEntity(nome, cognome, email, password));
+		UserEntity user = userRepo.save(new UserEntity(nome, cognome, email, passwordEncoder.encode(password)));
 
 		UserRoleEntity userRole = new UserRoleEntity(user, role);
 
@@ -116,7 +118,7 @@ public class BackendService {
 				HttpStatus.UNAUTHORIZED, "Email o password errati"));
 	
 		String password =  request.password();
-		if (!password.equals(userExist.getPasswordHash())) {
+		if (!passwordEncoder.matches(password, userExist.getPasswordHash())) {
 			throw new ResponseStatusException(
 					HttpStatus.UNAUTHORIZED, "Email o password errati"
         	);

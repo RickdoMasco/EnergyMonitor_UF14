@@ -5,10 +5,12 @@ import it.energymonitor.backend.api.BackendRequests.CreateSimulator;
 import it.energymonitor.backend.api.BackendRequests.CreateUser;
 import it.energymonitor.backend.domain.Measurement;
 import it.energymonitor.backend.domain.Role;
+import it.energymonitor.backend.domain.RoleNames;
 import it.energymonitor.backend.domain.SensorSimulator;
 import it.energymonitor.backend.domain.User;
 import it.energymonitor.backend.domain.UserRole;
 import it.energymonitor.backend.persistence.entity.UserRoleEntity;
+import it.energymonitor.backend.security.RequireRole;
 import it.energymonitor.backend.service.BackendService;
 import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,6 +50,7 @@ public class BackendController {
 
 	@PostMapping("/simulators")
 	@ResponseStatus(HttpStatus.CREATED)
+	@RequireRole(RoleNames.ADMINISTRATOR)
 	public SensorSimulator createSimulator(@Valid @RequestBody CreateSimulator request) {
 		return service.createSimulator(request);
 	}
@@ -69,6 +72,7 @@ public class BackendController {
 	
 	@PostMapping("/user")
 	@ResponseStatus(HttpStatus.CREATED)
+	@RequireRole(RoleNames.ADMINISTRATOR)
 	public UserRole createUser (@Valid @RequestBody CreateUser request){		
 		//L'oggetto request viene passato al service, il quale dopo aver fatto le sue operazioni interne, 
 		//restituisce il DTO, il quale viene restituito all'utente:
@@ -81,6 +85,7 @@ public class BackendController {
 	}
 	
 	@GetMapping("/roles")
+	@RequireRole(RoleNames.ADMINISTRATOR)
 	public List<Role> getRoles() {
 		return service.getRoles(); //restituisce il vettore con i DTO da inviare al frontend
 	} 

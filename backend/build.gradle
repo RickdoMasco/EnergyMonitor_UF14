@@ -58,6 +58,8 @@ dependencies {
 	// Source: https://mvnrepository.com/artifact/io.jsonwebtoken/jjwt-jackson
 	runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	// Solo la libreria per l'hash BCrypt delle password, non il framework Spring Security
+	implementation 'org.springframework.security:spring-security-crypto'
 	runtimeOnly 'org.postgresql:postgresql'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
@@ -88,4 +90,9 @@ tasks.named('check') {
 // Il Dockerfile copia un solo jar: disabilita il jar "plain" non eseguibile
 tasks.named('jar') {
 	enabled = false
+}
+
+// Segreto JWT fittizio, valido solo per i test automatici: evita di ripeterlo in ogni test
+tasks.withType(Test).configureEach {
+	environment 'JWT_SECRET', 'segreto-solo-per-i-test-di-almeno-32-byte'
 }

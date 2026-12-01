@@ -7,6 +7,7 @@ import java.util.Date;
 
 import javax.crypto.SecretKey;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import io.jsonwebtoken.Claims;
@@ -22,7 +23,9 @@ public class JwtService {
     private final Key key;
 	private final Long TTL;  //Rappresenta la durata (in secondi) del token
 
-    public JwtService(String chiave, Long TTL){
+    public JwtService(
+            @Value("${energymonitor.jwt.secret}") String chiave,
+            @Value("${energymonitor.jwt.ttl-seconds}") Long TTL){
         this.key = Keys.hmacShaKeyFor(chiave.getBytes(StandardCharsets.UTF_8));
         this.TTL = TTL;
     }
