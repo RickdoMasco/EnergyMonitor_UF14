@@ -268,6 +268,18 @@ class MeasurementApiTests {
 				.andExpect(jsonPath("$.errore").exists());
 	}
 
+	// Regressione bug-report-01: stesso MAC scritto con separatori e maiuscole diversi
+	@Test
+	void rejectsDuplicateMacAddressWrittenInAnotherFormat() throws Exception {
+		createSimulator("{\"ipAddress\":\"192.168.1.10\",\"macAddress\":\"AA:BB:CC:DD:EE:FF\"}");
+		mvc.perform(post("/api/simulators")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"ipAddress\":\"192.168.1.11\",\"macAddress\":\"aa-bb-cc-dd-ee-ff\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.errore").exists());
+		assertEquals(1, simulatorRepository.count());
+	}
+
 	@Test
 	void acceptsSimulatorWithLowercaseMacAndColonSeparators() throws Exception {
 		createSimulator("{\"ipAddress\":\"192.168.1.10\",\"macAddress\":\"aa:bb:cc:dd:ee:ff\"}");

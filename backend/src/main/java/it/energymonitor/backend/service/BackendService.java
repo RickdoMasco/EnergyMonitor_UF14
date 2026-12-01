@@ -3,6 +3,7 @@ package it.energymonitor.backend.service;
 import it.energymonitor.backend.api.BackendRequests.CreateMeasurement;
 import it.energymonitor.backend.api.BackendRequests.CreateSimulator;
 import it.energymonitor.backend.domain.IngestionOutcome;
+import it.energymonitor.backend.domain.MacAddress;
 import it.energymonitor.backend.domain.Measurement;
 import it.energymonitor.backend.domain.SensorSimulator;
 import it.energymonitor.backend.persistence.entity.MeasurementEntity;
@@ -29,7 +30,7 @@ public class BackendService {
 	public SensorSimulator createSimulator(CreateSimulator request) {
 		requireRequest(request);
 		String ipAddress = normalizeRequired(request.ipAddress(), "ipAddress");
-		String macAddress = normalizeRequired(request.macAddress(), "macAddress");
+		String macAddress = MacAddress.normalize(normalizeRequired(request.macAddress(), "macAddress"));
 		if (simulatorRepository.existsByIpAddressIgnoreCase(ipAddress)) {
 			throw new DuplicateResourceException("sensore già registrato con ipAddress: " + ipAddress);
 		}

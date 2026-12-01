@@ -128,8 +128,11 @@ proposta per la v1 è `POST /api/v1/devices`.
 Entrambi i campi sono **obbligatori**. `ipAddress` deve essere un indirizzo
 IPv4 dotted-decimal valido (es. `192.168.1.10`); `macAddress` deve essere un
 indirizzo MAC valido a 6 ottetti esadecimali separati da `:` o `-`
-(es. `AA:BB:CC:DD:EE:FF`, case-insensitive). IP e MAC devono essere univoci
-tra i dispositivi registrati.
+(es. `AA:BB:CC:DD:EE:FF`, case-insensitive). Il MAC viene salvato e
+restituito in forma canonica, maiuscolo con `:`: `aa-bb-cc-dd-ee-ff` diventa
+`AA:BB:CC:DD:EE:FF`. IP e MAC devono essere univoci tra i dispositivi
+registrati, e il controllo sul MAC confronta la forma canonica
+([bug-report-01](bug-report-01.md)).
 
 **Risposte**
 
