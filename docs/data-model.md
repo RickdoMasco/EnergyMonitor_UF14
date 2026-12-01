@@ -222,6 +222,38 @@ tabelle sono generate da Hibernate a partire dalle entità JPA in
 Le altre entità (Utente, Ruolo, Edificio, Soglia, Anomalia, A.I., ecc.) non
 hanno ancora una tabella nel backend.
 
+`mac_address` contiene il MAC in forma canonica (`AA:BB:CC:DD:EE:FF`), così il
+vincolo UNIQUE vale anche per lo stesso MAC scritto in un altro formato
+([bug-report-01](bug-report-01.md)).
+
+## Evoluzione dello schema
+
+**Scelta attuale:** `spring.jpa.hibernate.ddl-auto=update`. All'avvio
+Hibernate confronta le entità JPA con il database e crea le tabelle o le
+colonne che mancano.
+
+**Perché, per ora:**
+
+- lo schema cambia a ogni sprint (mancano ancora Edificio, Soglia, Anomalia,
+  Utente) e i dati attuali sono solo di sviluppo e di prova;
+- non c'è niente da migrare: DEV e TEST si possono ricreare da zero;
+- una sola fonte di verità, le entità JPA, senza tenere allineati a mano
+  script SQL ed entità mentre il modello è ancora instabile.
+
+**Cosa non fa `update`, e quando smettere di usarlo:**
+
+- non cancella e non rinomina colonne: rinominare un campo lascia la colonna
+  vecchia nel database;
+- non trasforma i dati esistenti (per esempio non normalizza i MAC salvati
+  prima di bug-report-01);
+- non lascia traccia di quale versione dello schema gira in ogni ambiente.
+
+Prima di avere dati da conservare (un ambiente di produzione, o dati di TEST
+che non si possono ricreare) si passa a migrazioni versionate con Flyway: uno
+script `V<n>__descrizione.sql` per ogni cambiamento, applicato all'avvio, e
+`ddl-auto=validate`. Così Hibernate controlla che le entità corrispondano allo
+schema, ma non lo modifica.
+
 ---
 
 ## Diagramma Entity-Relationship (Mermaid)

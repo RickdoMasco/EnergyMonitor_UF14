@@ -1,11 +1,12 @@
 # Architettura v1 — Energy Monitor / AlpEnergia Servizi S.p.A.
 
-|              |                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------- |
-| **Team**     | TEnergy: Alessandro Passerini, Riccardo Mascotto, Giacomo Grattarola, Emanuele Rossi, Sebastiano Dalpez |
-| **Cliente**  | AlpEnergia Servizi S.p.A.                                                                               |
-| **Data**     | 30/09/2026                                                                                              |
-| **Versione** | v1 — provvisoria per definizione, la confronterete con la v2 a dicembre                                 |
+|                |                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| **Team**       | TEnergy: Alessandro Passerini, Riccardo Mascotto, Giacomo Grattarola, Emanuele Rossi, Sebastiano Dalpez |
+| **Cliente**    | AlpEnergia Servizi S.p.A.                                                                               |
+| **Data**       | 30/09/2026                                                                                              |
+| **Versione**   | v1 — provvisoria per definizione, la confronterete con la v2 a dicembre                                 |
+| **Aggiornato** | 01/12/2026 — aggiunti i [confini di fiducia](#confini-di-fiducia) (lezione 10)                          |
 
 _Architettura logica v1 e decisioni tecnologiche del prototipo. Il brief non
 impone linguaggio, framework o database: le tecnologie qui indicate sono scelte
@@ -33,9 +34,10 @@ e grandezze richiedono chiavi esterne, vincoli e transazioni per conservare
 relazioni coerenti. Supporta inoltre query sullo storico per dispositivo e
 intervallo temporale, necessarie per le future funzioni di consultazione e
 dashboard. È un database open source consolidato, disponibile nel progetto
-tramite Docker Compose. In esecuzione normale l'applicazione usa PostgreSQL;
-i test usano H2 in memoria per restare rapidi e indipendenti dal servizio
-database.
+tramite Docker Compose. Sia l'applicazione sia i test di integrazione usano
+PostgreSQL. I test avviano un PostgreSQL usa e getta con Testcontainers, così
+verificano lo stesso database usato in esercizio. Gli unit test non usano
+nessun database.
 
 Queste scelte sono adeguate al prototipo e non derivano da un vincolo del
 cliente. La configurazione Hibernate `update` è pensata per lo sviluppo: prima
@@ -177,6 +179,59 @@ client.
 | Persistenza                | Servizio database scelto                                       | Letture/scritture possono fallire; il sistema segnala stato degradato e non dichiara salvata una misura non persistita. |
 | Servizio AI                | Configurazione e fornitore AI, se esterno                      | La spiegazione non è disponibile; dashboard, soglie e anomalie continuano.                                              |
 | Stato e logging            | Raccolta log e controlli salute                                | Si perde visibilità diagnostica; la distinzione tra sorgente e piattaforma resta requisito.                             |
+
+## Confini di fiducia
+
+Mappa della v0.1 **così come è pubblicata oggi** (Ingress su Kubernetes di
+Docker Desktop, PostgreSQL in Docker Compose sull'host), non della proposta v1.
+Ogni freccia che attraversa un confine porta traffico non fidato: lì va
+autenticato, autorizzato e validato. Le criticità citate sono in
+[security-review.md](security-review.md).
+
+```mermaid
+flowchart LR
+  subgraph EXT["Fuori dal perimetro · NON FIDATO"]
+    User[Browser utente]
+    Sim[Generatore / dispositivi]
+  end
+  subgraph K8S["Cluster Kubernetes · perimetro applicativo"]
+    Ingress["Ingress NGINX<br/>TLS · routing per path"]
+    FE[Frontend Angular / Nginx]
+    BE["Backend Spring Boot<br/>validazione · log"]
+  end
+  subgraph HOST["Host · Docker Compose"]
+    DB[(PostgreSQL)]
+  end
+  Deps["Librerie terze parti<br/>npm · Maven"]
+
+  User -->|"① HTTPS energymonitor.local"| Ingress
+  Sim -->|"② POST /api/measurements"| Ingress
+  Ingress -->|/| FE
+  Ingress -->|/api| BE
+  BE -->|"③ JDBC, credenziali dal Secret"| DB
+  Deps -.->|"④ codice non nostro, gira con i nostri permessi"| BE
+  Deps -.-> FE
+```
+
+| #   | Ingresso                                             | Chi entra                                     | Controlli presenti                                                                                                            | Mancante (vedi security review)                                                                                           |
+| --- | ---------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| ①   | Ingress `https://energymonitor.local` (`/` e `/api`) | chiunque raggiunga l'host                     | TLS terminato dall'Ingress; validazione lato server su tutti i body (`@Valid`, `422`/`400` con campo e motivo)                | autenticazione e ruoli (C1, C2): ogni endpoint `/api` è pubblico                                                          |
+| ②   | `POST /api/measurements` dai dispositivi             | qualsiasi client che conosca un `simulatorId` | dispositivo deve essere registrato (`422` altrimenti); esito registrato sulla sorgente e nei log, senza corpo della richiesta | autenticazione della sorgente (token per dispositivo)                                                                     |
+| ③   | Backend → PostgreSQL                                 | solo il backend                               | credenziali da Secret/`config/*.env`, mai nel repository                                                                      | utente DB con soli privilegi necessari: oggi il backend usa `POSTGRES_USER`, che l'immagine ufficiale crea come superuser |
+| ④   | Dipendenze npm e Gradle                              | codice di terze parti                         | lockfile npm, `npm audit`; controllo OWASP del backend in CI                                                                  | aggiornamenti regolari pianificati                                                                                        |
+
+Confini da ricordare quando l'architettura cambia:
+
+- **Browser → Ingress**: tutto ciò che arriva dal frontend è non fidato. I
+  controlli nel form Angular servono all'usabilità, non alla sicurezza.
+- **Dispositivi → Ingress**: oggi i dispositivi passano dallo stesso ingresso
+  degli utenti. Quando arriverà l'autenticazione, servirà una credenziale
+  diversa per macchine e per persone.
+- **Cluster → host**: il database è fuori dal cluster, raggiunto via
+  `host.docker.internal:5433`. La porta 5433 è pubblicata anche sulla rete
+  dell'host, quindi resta un ingresso protetto solo dalla password.
+- **Servizio AI (futuro)**: un fornitore esterno sarebbe un nuovo confine. Gli
+  si devono mandare solo dati derivati, mai credenziali o dati personali.
 
 ## Fuori dal perimetro
 

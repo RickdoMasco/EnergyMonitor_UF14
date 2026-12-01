@@ -14,6 +14,83 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
 
 ## Casi registrati
 
+### Caso 0 — Confronto dell'architettura v1 con una proposta dell'AI (lezione 1)
+
+- **Quando**: 01/12/2026. Fatto in ritardo rispetto alla lezione 1 ma, come
+  chiede la lezione, **dopo** aver prodotto la nostra
+  [architettura v1](architecture-v1.md).
+
+- **Chiesto**: a un assistente AI (Claude), in una sessione separata che non
+  aveva accesso al repository, abbiamo dato solo il testo della richiesta del
+  cliente e il contesto "team di 5 studenti, circa 3 mesi". Abbiamo chiesto
+  un'architettura logica: componenti con responsabilità e non-responsabilità,
+  diagramma, tecnologie, dipendenze, rischi e domande al cliente.
+
+- **Ottenuto**: 9 componenti (simulatore, Ingestion API, broker di messaggi,
+  processor delle soglie, database, API di consultazione con RBAC, SPA, servizio
+  AI, monitoraggio). Stack proposto: Spring Boot, PostgreSQL + TimescaleDB,
+  RabbitMQ, React/Vue, Keycloak, Docker Compose.
+
+- **Cosa ha aggiunto che ci era sfuggito**:
+    - tre stati per il dispositivo, _online / silente / offline_, e un
+      simulatore capace di generare apposta guasti e dispositivi muti. Noi
+      avevamo solo la domanda 4 in [domande-cliente.md](domande-cliente.md)
+      (quando un dispositivo è offline?), senza prevedere come dimostrarlo;
+    - un fallback/mock per il servizio AI, così la demo non dipende dal
+      provider esterno;
+    - il rischio "sicurezza rimandata a fine progetto". È successo davvero:
+      autenticazione e ruoli sono ancora aperti
+      ([security-review.md](security-review.md), C1 e C2);
+    - fissare contratto dati e schema nelle prime settimane per lavorare in
+      parallelo.
+
+- **Cosa ha ignorato del nostro cliente**:
+    - l'autenticazione delle **sorgenti**. Nel suo diagramma il simulatore
+      scrive senza credenziali, mentre il requisito 7 chiede accesso riservato e
+      la nostra v1 prevede "Ingestion API: autentica la sorgente";
+    - la dashboard per **gruppo** di dispositivi: parla solo di aggregati
+      generici;
+    - la distinzione tra ora della misura e ora di ricezione. Propone che
+      l'Ingestion API "assegni il timestamp di ricezione", ma il cliente chiede
+      misure "con data e ora" della misura. Noi salviamo `measuredAt` inviato
+      dal dispositivo e usiamo l'ora di ricezione solo se manca.
+
+- **Cosa ha inventato**: requisiti che il cliente non ha chiesto, cioè
+  notifiche email/push, multi-tenant, protocolli MQTT/Modbus per la
+  telelettura e un rischio legato ai cloud gestiti. Sono domande legittime,
+  non requisiti: le abbiamo trattate come tali.
+
+- **Tenuto, e perché**:
+    - stati _online / silente / offline_ e simulatore con guasti: rendono
+      verificabile il criterio di accettazione "una sorgente indisponibile non
+      impedisce la consultazione";
+    - fallback del servizio AI: coerente con "il servizio AI si ferma, la
+      dashboard continua" (Dipendenze in architecture-v1);
+    - la sua mitigazione "un solo servizio con separazione logica interna, il
+      broker in fase 2": è ciò che la nostra v0.1 già fa (un solo backend, layer
+      api/service/persistence).
+
+- **Scartato, e perché**:
+    - **RabbitMQ ora**: senza frequenza e numero di dispositivi (domanda 1 al
+      cliente) non possiamo giustificarlo. Resta un'opzione per la v2 se i
+      volumi lo richiedono;
+    - **TimescaleDB**: un'estensione in più da gestire in Compose e Kubernetes
+      senza volumi che la richiedano. Gli indici su `measured_at` in PostgreSQL
+      bastano per la demo;
+    - **Keycloak**: costo di setup alto per il team. Restiamo su autenticazione
+      applicativa con BCrypt (domanda 8);
+    - **React/Vue**: il team ha scelto Angular per la tipizzazione e la
+      somiglianza con Spring (motivazione in architecture-v1).
+
+- **Verificato**: ogni punto tenuto o scartato è stato confrontato con il
+  testo della richiesta del cliente (sezioni 5–13) e con
+  [architecture-v1.md](architecture-v1.md), non accettato perché "suona
+  bene".
+
+- **Esito**: architettura v1 confermata. Due idee da portare nel backlog della
+  v2 (da aprire come issue): stati del dispositivo e simulatore con guasti,
+  fallback del servizio AI.
+
 ### Caso 1 — Dashboard di sintesi per edificio e gruppo dispositivi
 
 - **Dove**: `frontend/src/app/dashboard/`, `frontend/src/app/interfaces/dashboard.interface.ts`,
