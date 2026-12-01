@@ -9,6 +9,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { CommonModule } from '@angular/common';
 import { homePage } from '../home-page/home-page';
+import { Ilogin } from '../interfaces/login.interface';
 
 @Component({
   imports: [ReactiveFormsModule, FormsModule, InputTextModule, ButtonDirective, CommonModule],
@@ -30,14 +31,15 @@ export class Login {
     });
 
     submit(){
-        this.http.post('/api/login', this.formLogin.value).subscribe({
-            next: (res) => {
+        this.http.post<Ilogin>('/api/login', this.formLogin.value).subscribe({
+            next: (res: Ilogin) => {
                 this.messageService.add({
                     severity: 'success',
                     summary: 'OK',
                     detail:'Login effettuato con successo',
                     life: 6000
                 });
+                localStorage.setItem('token', res.accessToken);
                 this.router.navigate(['home']);
             },
             error: (err) => {
