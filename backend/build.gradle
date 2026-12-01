@@ -17,6 +17,21 @@ repositories {
 	mavenCentral()
 }
 
+// Test separati per tipo (lezione 8):
+// - src/test             unit test, veloci, senza Spring né database
+// - src/integrationTest  test dell'API con PostgreSQL reale (Testcontainers, serve Docker)
+sourceSets {
+	integrationTest {
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
+	}
+}
+
+configurations {
+	integrationTestImplementation.extendsFrom testImplementation
+	integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
 dependencies {
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
@@ -27,12 +42,28 @@ dependencies {
 	runtimeOnly 'org.postgresql:postgresql'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
-	testRuntimeOnly 'com.h2database:h2'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	integrationTestImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	integrationTestImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+	integrationTestImplementation 'org.testcontainers:testcontainers-postgresql'
+	integrationTestRuntimeOnly 'org.postgresql:postgresql'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+def integrationTest = tasks.register('integrationTest', Test) {
+	description = "Test di integrazione dell'API su PostgreSQL reale (richiede Docker)."
+	group = 'verification'
+	testClassesDirs = sourceSets.integrationTest.output.classesDirs
+	classpath = sourceSets.integrationTest.runtimeClasspath
+	useJUnitPlatform()
+	shouldRunAfter tasks.named('test')
+}
+
+tasks.named('check') {
+	dependsOn integrationTest
 }
 
 // Il Dockerfile copia un solo jar: disabilita il jar "plain" non eseguibile

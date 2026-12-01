@@ -68,10 +68,12 @@ chiave PrimeNG. I dettagli delle variabili sono in
 
 ### Test
 
-| Componente | Comando                                 | Note                                   |
-| ---------- | --------------------------------------- | -------------------------------------- |
-| Backend    | `.\backend\gradlew.bat -p backend test` | H2 in memoria, nessun Docker richiesto |
-| Frontend   | `npm run test` (da `frontend/`)         | Vitest via Angular CLI                 |
+| Componente            | Comando                                            | Note                                               |
+| --------------------- | -------------------------------------------------- | -------------------------------------------------- |
+| Backend, unit         | `.\backend\gradlew.bat -p backend test`            | nessun database, nessun Docker                     |
+| Backend, integrazione | `.\backend\gradlew.bat -p backend integrationTest` | PostgreSQL reale con Testcontainers (serve Docker) |
+| Backend, tutto        | `.\backend\gradlew.bat -p backend check`           | unit + integrazione                                |
+| Frontend              | `npm run test` (da `frontend/`)                    | Vitest via Angular CLI                             |
 
 Il backend risponde su `http://localhost:8080`; se la porta è occupata,
 avvialo con `.\backend\gradlew.bat -p backend bootRun --args='--server.port=18080'`.
