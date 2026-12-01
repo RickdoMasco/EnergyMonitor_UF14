@@ -1,0 +1,32 @@
+# Vulnerabilità note accettate. Ogni voce ha un motivo e una scadenza: dopo
+# ignoreUntil la CI torna a fallire e la scelta va rivista (docs/security-review.md, C7).
+
+[[IgnoredVulns]]
+id = "GHSA-587h-7wmj-h5pm"
+ignoreUntil = 2027-01-15
+reason = "vite 8.3.0 solo build/sviluppo (dentro @angular/build), non nel bundle di produzione; correzione 8.3.3 richiede Angular 22.3"
+
+[[IgnoredVulns]]
+id = "GHSA-698v-4r3x-3vcv"
+ignoreUntil = 2027-01-15
+reason = "vite 8.3.0 solo build/sviluppo (dentro @angular/build), non nel bundle di produzione; correzione 8.3.3 richiede Angular 22.3"
+
+[[IgnoredVulns]]
+id = "GHSA-9jrq-w75r-8gcw"
+ignoreUntil = 2027-01-15
+reason = "vite 8.3.0 solo build/sviluppo (dentro @angular/build), non nel bundle di produzione; correzione 8.3.3 richiede Angular 22.3"
+
+[[IgnoredVulns]]
+id = "GHSA-r825-w8mm-5pxw"
+ignoreUntil = 2027-01-15
+reason = "vite 8.3.0 solo build/sviluppo (dentro @angular/build), non nel bundle di produzione; correzione 8.3.3 richiede Angular 22.3"
+
+[[IgnoredVulns]]
+id = "GHSA-rq7h-c2jc-7f22"
+ignoreUntil = 2027-01-15
+reason = "vite 8.3.0 solo build/sviluppo (dentro @angular/build), non nel bundle di produzione; correzione 8.3.3 richiede Angular 22.3"
+
+[[IgnoredVulns]]
+id = "GHSA-vfpm-58rq-9qcg"
+ignoreUntil = 2027-01-15
+reason = "vite 8.3.0 solo build/sviluppo (dentro @angular/build), non nel bundle di produzione; correzione 8.3.3 richiede Angular 22.3"
