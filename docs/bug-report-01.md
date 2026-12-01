@@ -1,7 +1,7 @@
 # Bug report — 01
 
-| Progetto       | Team / cliente                      | Data       | Versione | Autore           |
-| -------------- | ----------------------------------- | ---------- | -------- | ---------------- |
+| Progetto       | Team / cliente                      | Data       | Versione | Autore                 |
+| -------------- | ----------------------------------- | ---------- | -------- | ---------------------- |
 | Energy Monitor | TEnergy / AlpEnergia Servizi S.p.A. | 01/12/2026 | v0.1     | _Alessandro Passerini_ |
 
 ## Sintomo
