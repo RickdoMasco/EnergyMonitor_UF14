@@ -17,6 +17,18 @@ repositories {
 	mavenCentral()
 }
 
+// Versioni esatte di tutte le dipendenze in gradle.lockfile: build riproducibili
+// e un file che lo scanner CVE può leggere. Dopo aver cambiato una dipendenza:
+// gradlew dependencies --write-locks
+dependencyLocking {
+	lockAllConfigurations()
+}
+
+// Versioni patch con correzioni di sicurezza (OSV-Scanner, docs/security-review.md, C7).
+// Da togliere quando la versione di Spring Boot ne gestisce di uguali o più recenti.
+ext['tomcat.version'] = '11.0.25'
+ext['jackson-bom.version'] = '3.1.7'
+
 // Test separati per tipo (lezione 8):
 // - src/test             unit test, veloci, senza Spring né database
 // - src/integrationTest  test dell'API con PostgreSQL reale (Testcontainers, serve Docker)
