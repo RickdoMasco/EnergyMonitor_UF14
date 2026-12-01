@@ -15,14 +15,14 @@
 
 Punti di ingresso non fidati dell'applicazione:
 
-| #   | Ingresso                     | Esposto a   | Stato                                                                     |
-| --- | ---------------------------- | ----------- | ------------------------------------------------------------------------- |
-| 1   | `POST /api/simulators`       | chiunque    | **Nessuna autenticazione**                                                |
-| 2   | `GET /api/simulators`        | chiunque    | **Nessuna autenticazione**                                                |
-| 3   | `POST /api/measurements`     | chiunque    | **Nessuna autenticazione**                                                |
-| 4   | Ingress NGINX (`/`, `/api`)  | rete        | HTTPS su `energymonitor.local` (certificato self-signed), solo quell'host |
-| 5   | Dipendenze npm / Gradle      | —           | lockfile npm e Gradle; `npm audit` e OSV-Scanner eseguiti                 |
-| 6   | PostgreSQL (porta 5433 host) | rete locale | credenziali da `config/dev.env`                                           |
+| #   | Ingresso                     | Esposto a   | Stato                                                                                             |
+| --- | ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| 1   | `POST /api/simulators`       | chiunque    | **Nessuna autenticazione**                                                                        |
+| 2   | `GET /api/simulators`        | chiunque    | **Nessuna autenticazione**                                                                        |
+| 3   | `POST /api/measurements`     | chiunque    | **Nessuna autenticazione**                                                                        |
+| 4   | Ingress NGINX (`/`, `/api`)  | rete        | solo HTTPS su `energymonitor.local` (certificato self-signed); HTTP rediretto, altri host → `404` |
+| 5   | Dipendenze npm / Gradle      | —           | lockfile npm e Gradle; `npm audit` e OSV-Scanner eseguiti                                         |
+| 6   | PostgreSQL (porta 5433 host) | rete locale | credenziali da `config/dev.env`                                                                   |
 
 ## Checklist
 
@@ -38,24 +38,25 @@ Punti di ingresso non fidati dell'applicazione:
 
 ## Criticità trovate
 
-| ID  | Categoria                | Descrizione                                                                     | Dove (file/endpoint)                                     | Corretta     | Riferimento                                                                                                                                                                                       |
-| --- | ------------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1  | Autenticazione           | Nessun framework di sicurezza: nessun endpoint richiede autenticazione          | `backend/build.gradle`, `api/BackendController.java`     | **No**       | —                                                                                                                                                                                                 |
-| C2  | Autorizzazione per ruolo | Nessun controllo di ruolo lato server                                           | `api/BackendController.java`                             | **No**       | —                                                                                                                                                                                                 |
-| C3  | Validazione input        | `CreateSimulator` accetta `ipAddress`/`macAddress` senza validazione di formato | `api/BackendRequests.java`                               | **Sì**       | `@NotBlank` + `@Pattern` su `CreateSimulator`, `422` con `campi` in `api/ApiExceptionHandler.java` (PR #64)                                                                                       |
-| C4  | Logging sicuro           | Nessun mascheramento di dati sensibili nei log                                  | `backend/src/main/resources/`                            | **Sì**       | `logback-spring.xml`, `logging/SensitiveDataMaskingConverter.java`, `logging/SensitiveThrowableMaskingConverter.java` (PR #61)                                                                    |
-| C5  | Tracciabilità            | Nessun audit log delle operazioni significative                                 | —                                                        | **No**       | —                                                                                                                                                                                                 |
-| C6  | Trasporto                | Ingress senza TLS: traffico HTTP in chiaro                                      | `k8s/ingress.yaml`                                       | **Parziale** | TLS e regola `host: energymonitor.local` configurati, certificato self-signed (`docs/deployment.md` §2). Verifica in HTTPS attraverso il controller ancora da eseguire                            |
-| C7  | Dipendenze               | Nessun controllo CVE sulle dipendenze                                           | `frontend/package-lock.json`, `backend/build.gradle`     | **Sì**       | Frontend: `npm audit`, `zod` corretto (#71); `vite` solo dev accettato. Backend: OSV-Scanner su `gradle.lockfile`, Tomcat 11.0.25 e Jackson 3.1.7 (rilascio 0.3.0); la scansione gira anche in CI |
-| C8  | Password                 | Password salvata in chiaro (nessun hashing)                                     | Branch `feature/implementazione-RBAC`, `UserEntity.java` | **No**       | —                                                                                                                                                                                                 |
+| ID  | Categoria                | Descrizione                                                                     | Dove (file/endpoint)                                     | Corretta | Riferimento                                                                                                                                                                                                                                            |
+| --- | ------------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| C1  | Autenticazione           | Nessun framework di sicurezza: nessun endpoint richiede autenticazione          | `backend/build.gradle`, `api/BackendController.java`     | **No**   | —                                                                                                                                                                                                                                                      |
+| C2  | Autorizzazione per ruolo | Nessun controllo di ruolo lato server                                           | `api/BackendController.java`                             | **No**   | —                                                                                                                                                                                                                                                      |
+| C3  | Validazione input        | `CreateSimulator` accetta `ipAddress`/`macAddress` senza validazione di formato | `api/BackendRequests.java`                               | **Sì**   | `@NotBlank` + `@Pattern` su `CreateSimulator`, `422` con `campi` in `api/ApiExceptionHandler.java` (PR #64)                                                                                                                                            |
+| C4  | Logging sicuro           | Nessun mascheramento di dati sensibili nei log                                  | `backend/src/main/resources/`                            | **Sì**   | `logback-spring.xml`, `logging/SensitiveDataMaskingConverter.java`, `logging/SensitiveThrowableMaskingConverter.java` (PR #61)                                                                                                                         |
+| C5  | Tracciabilità            | Nessun audit log delle operazioni significative                                 | —                                                        | **No**   | —                                                                                                                                                                                                                                                      |
+| C6  | Trasporto                | Ingress senza TLS: traffico HTTP in chiaro                                      | `k8s/ingress.yaml`                                       | **Sì**   | TLS e regola `host: energymonitor.local` in `k8s/ingress.yaml`, certificato self-signed. Verificato il 01/12/2026 (`docs/deployment.md` §5): HTTPS `200` con il nostro certificato (TLS 1.3), HTTP rediretto con `308`, host diverso o assente → `404` |
+| C7  | Dipendenze               | Nessun controllo CVE sulle dipendenze                                           | `frontend/package-lock.json`, `backend/build.gradle`     | **Sì**   | Frontend: `npm audit`, `zod` corretto (#71); `vite` solo dev accettato. Backend: OSV-Scanner su `gradle.lockfile`, Tomcat 11.0.25 e Jackson 3.1.7 (rilascio 0.3.0); la scansione gira anche in CI                                                      |
+| C8  | Password                 | Password salvata in chiaro (nessun hashing)                                     | Branch `feature/implementazione-RBAC`, `UserEntity.java` | **No**   | —                                                                                                                                                                                                                                                      |
 
 ## Note per chi legge questa review
 
-C3, C4 e C7 sono **risolte** nel codice (validazione di `CreateSimulator`,
-mascheramento dei dati sensibili nei log, dipendenze del backend senza CVE
-note). Per il frontend resta `vite` (solo build/sviluppo, rischio accettato).
-C6 è **parziale**: TLS configurato, verifica via Ingress da completare. Le
-altre criticità (C1, C2, C5, C8) restano **aperte**: autenticazione e ruoli
-sono rimandati al lavoro RBAC.
+C3, C4, C6 e C7 sono **risolte** (validazione di `CreateSimulator`,
+mascheramento dei dati sensibili nei log, Ingress solo in HTTPS e solo per
+`energymonitor.local`, dipendenze del backend senza CVE note). Per il frontend
+resta `vite` (solo build/sviluppo, rischio accettato). Il certificato è
+self-signed: adatto al laboratorio, non a un ambiente esposto a utenti reali.
+Le altre criticità (C1, C2, C5, C8) restano **aperte**: autenticazione, ruoli,
+audit e hash delle password sono nel lavoro RBAC.
 
 La review incrociata di un altro team è ancora da fare.
