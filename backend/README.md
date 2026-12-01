@@ -31,7 +31,8 @@ ascolta su `http://localhost:8080`. Per i comandi bash/zsh e i dettagli della
 configurazione, consulta [`docs/configuration.md`](../docs/configuration.md).
 
 Hibernate crea e aggiorna lo schema PostgreSQL in avvio; non occorre eseguire
-migrazioni SQL manuali.
+migrazioni SQL manuali. La scelta e i suoi limiti sono in
+[`docs/data-model.md`](../docs/data-model.md#evoluzione-dello-schema).
 
 ## Test
 
