@@ -1,9 +1,12 @@
-﻿apiVersion: v1
+# Configurazione dell'ambiente TEST: stessi valori di config/test.env.
+# Utente e password del database sono nel Secret energymonitor-postgres-secret.
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: energymonitor-backend-config
   namespace: default
 data:
-  SPRING_PROFILES_ACTIVE: "dev"
+  SPRING_PROFILES_ACTIVE: "test"
   POSTGRES_HOST: "host.docker.internal"
   POSTGRES_PORT: "5433"
+  POSTGRES_DB: "energymonitor_test"

@@ -1,96 +1,170 @@
-# Configurazione degli ambienti
+# Configurazione — Energy Monitor
 
-## File di ambiente
+|              |                                            |
+| ------------ | ------------------------------------------ |
+| **Progetto** | Energy Monitor (AlpEnergia Servizi S.p.A.) |
+| **Team**     | TEnergy                                    |
+| **Data**     | 01/12/2026                                 |
+| **Versione** | v2                                         |
 
-Il file [`.env.example`](../.env.example) è un template: copialo in
-`config/dev.env` e sostituisci i valori vuoti. Il file effettivo è ignorato da
-Git (`config/*.env`), perché può contenere password e altre impostazioni
-locali. Non committare né condividere i file `.env`.
+## Variabili d'ambiente
 
-PowerShell:
+Il backend legge queste variabili all'avvio. Se manca una variabile
+obbligatoria, l'avvio si ferma subito (vedi [Comportamento all'avvio](#comportamento-allavvio)).
+
+| Variabile                | Scopo                                                        | Default     | Obbligatoria | Ambiente(i)                                                          |
+| ------------------------ | ------------------------------------------------------------ | ----------- | ------------ | -------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE` | profilo Spring; sceglie anche il file `config/<profilo>.env` | `dev`       | No           | DEV `dev`, TEST `test`                                               |
+| `POSTGRES_HOST`          | host del database visto dal backend                          | `localhost` | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host) |
+| `POSTGRES_PORT`          | porta del database                                           | `5432`      | No           | `5433` in entrambi (porta pubblicata da Docker Compose)              |
+| `POSTGRES_DB`            | nome del database                                            | nessuno     | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                       |
+| `POSTGRES_USER`          | utente del database                                          | nessuno     | Sì           | uguale in tutti (secret in TEST)                                     |
+| `POSTGRES_PASSWORD`      | password del database                                        | nessuno     | Sì           | secret, mai nel repository                                           |
+
+Il frontend non legge variabili d'ambiente a runtime: chiama sempre `/api` sulla
+stessa origine. In DEV ci pensa il proxy di `ng serve` ([`frontend/proxy.conf.json`](../frontend/proxy.conf.json)
+→ `http://localhost:8080`), in TEST l'Ingress. Per questo non serve una
+variabile `CORS_ORIGIN`.
+
+La build del frontend legge `config/config.json` (template:
+[`config.json.example`](../config.json.example)) per la licenza PrimeUI. Il
+file è escluso da Git.
+
+## Dove vive la configurazione, per ambiente
+
+|                        | DEV                                           | TEST                                                                            |
+| ---------------------- | --------------------------------------------- | ------------------------------------------------------------------------------- |
+| Dove gira              | PC dello sviluppatore: `bootRun` + `ng serve` | Kubernetes di Docker Desktop, dietro l'Ingress                                  |
+| File                   | `config/dev.env` (non versionato)             | [`config/test.env`](../config/test.env) (versionato, senza secret)              |
+| Come arriva al backend | Spring importa `config/dev.env` all'avvio     | ConfigMap [`k8s/configmap.yaml`](../k8s/configmap.yaml) + Secret, via `envFrom` |
+| Database               | `energymonitor` sul PostgreSQL di Compose     | `energymonitor_test` sullo stesso PostgreSQL, database separato                 |
+| Dati                   | dati di sviluppo                              | dati di prova, separati da quelli di DEV                                        |
+
+### DEV
+
+`config/dev.env`, creato copiando il template:
 
 ```powershell
 Copy-Item .env.example config\dev.env
 ```
 
-bash/zsh:
-
-```bash
-cp .env.example config/dev.env
-```
-
-Variabili PostgreSQL:
-
-| Variabile           | Uso                                                                   |
-| ------------------- | --------------------------------------------------------------------- |
-| `POSTGRES_HOST`     | Host raggiungibile dal backend, normalmente `localhost`.              |
-| `POSTGRES_PORT`     | Porta PostgreSQL sull'host                                            |
-| `POSTGRES_DB`       | Nome del database; Compose lo usa anche per inizializzare PostgreSQL. |
-| `POSTGRES_USER`     | Utente PostgreSQL usato dal backend e da Compose.                     |
-| `POSTGRES_PASSWORD` | Password PostgreSQL usata dal backend e da Compose.                   |
-
-`SPRING_PROFILES_ACTIVE` seleziona il profilo Spring e il file
-`config/<profilo>.env`. In assenza della variabile Spring usa `dev`, perciò
-per lo sviluppo ordinario non è necessario impostarla. Se la si imposta
-all'esterno, per esempio a `test`, Spring cerca `config/test.env`. Il valore
-`SPRING_PROFILES_ACTIVE` contenuto in un file `.env` non seleziona il file da
-caricare: la selezione avviene prima che quel file venga importato.
-
-## Avvio di sviluppo
-
-Con Docker Compose, dalla root del repository:
+Si compilano i valori, poi si avviano database e backend dalla root:
 
 ```powershell
 docker compose --env-file .\config\dev.env up -d --build
-```
-
-Avvia quindi il backend, sempre dalla root:
-
-```powershell
 .\backend\gradlew.bat -p backend bootRun
 ```
 
-Gli equivalenti bash/zsh sono:
-
-```bash
-docker compose --env-file ./config/dev.env up -d --build
-./backend/gradlew -p backend bootRun
-```
-
-Compose riceve esplicitamente `config/dev.env` tramite `--env-file`; Spring
-Boot importa il file secondo la configurazione in
+Spring importa `config/dev.env` secondo
 [`application.properties`](../backend/src/main/resources/application.properties).
-Le tabelle vengono create/aggiornate all'avvio da Hibernate. Se si usa un
-PostgreSQL già installato invece di Compose, configura in `config/dev.env`
-host, porta, database, utente e password per quell'istanza.
+Le tabelle sono create o aggiornate da Hibernate all'avvio (vedi
+[data-model.md](data-model.md#evoluzione-dello-schema)).
 
-## File legacy `.env`
+### TEST
 
-Il backend mantiene il supporto retrocompatibile a `.env` nella root del
-repository (e ai percorsi equivalenti relativi alla directory di avvio).
-Questa configurazione legacy è importata dopo i file `config/<profilo>.env` e
-può quindi prevalere sui valori omonimi. Per evitare impostazioni inattese,
-usa `config/dev.env` come unica configurazione locale; rimuovi o aggiorna
-eventuali vecchi `.env` quando passi al nuovo schema.
+`config/test.env` contiene solo valori non segreti ed è nel repository.
+`k8s/configmap.yaml` riporta gli stessi valori: se si cambia uno, va cambiato
+anche l'altro. Utente e password arrivano dal Secret.
 
-Il template alla root non è un `.env` attivo e Docker Compose non lo carica da
-solo: Compose usa il file indicato con `--env-file` (in questa guida,
-`config/dev.env`).
-
-## Test
-
-I test automatici si eseguono dalla root:
+Il database di TEST si crea una sola volta sul PostgreSQL di Compose:
 
 ```powershell
-.\backend\gradlew.bat -p backend test
+docker exec energymonitor-postgres sh -c 'createdb -U "$POSTGRES_USER" energymonitor_test'
 ```
 
-```bash
-./backend/gradlew -p backend test
+La procedura di rilascio in TEST è in [deployment.md](deployment.md).
+
+Per avviare in locale il backend con il profilo `test`, bisogna fornire utente
+e password come variabili d'ambiente, perché `config/test.env` non li contiene:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "test"; $env:POSTGRES_HOST = "localhost"
+$env:POSTGRES_USER = "energymonitor"; $env:POSTGRES_PASSWORD = "<password>"
+.\backend\gradlew.bat -p backend bootRun
 ```
 
-I test configurano H2 in memoria e non hanno bisogno di `config/test.env`,
-Docker o PostgreSQL. Un file `config/test.env` serve solo se si avvia
-esplicitamente l'applicazione con il profilo `test` contro un database
-PostgreSQL dedicato; non va usato per i test automatici, per non rischiare di
-collegarsi al database di sviluppo.
+Le variabili d'ambiente del sistema prevalgono sui valori dei file `config/*.env`.
+
+### Test automatici
+
+Non usano nessuno dei due ambienti. Gli unit test non hanno database, i test
+di integrazione avviano un PostgreSQL usa e getta con Testcontainers (serve
+Docker):
+
+```powershell
+.\backend\gradlew.bat -p backend test              # unit
+.\backend\gradlew.bat -p backend integrationTest   # integrazione, PostgreSQL reale
+.\backend\gradlew.bat -p backend check             # tutti e due
+```
+
+## Secret
+
+| Valore                               | DEV                                               | TEST                                                                                                                                                                                      |
+| ------------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`, `POSTGRES_USER` | `config/dev.env`, escluso da Git (`config/*.env`) | Secret `energymonitor-postgres-secret`, applicato da `k8s/energymonitor-postgres-secret.local.yaml` (escluso da Git), template in [`k8s/secret-example.yaml`](../k8s/secret-example.yaml) |
+| Licenza PrimeUI                      | `config/config.json`, escluso da Git              | stesso file, copiato nell'immagine del frontend in build                                                                                                                                  |
+
+Nel repository ci sono solo segnaposto (`.env.example`,
+`k8s/secret-example.yaml`, `config.json.example`). Il Secret di Kubernetes è
+codificato in base64, non cifrato: chi ha accesso al cluster può leggerlo.
+
+Se una password finisce in un commit, cancellare il file non basta: va
+cambiata la password.
+
+## Comportamento all'avvio
+
+All'avvio il backend controlla `POSTGRES_DB`, `POSTGRES_USER` e
+`POSTGRES_PASSWORD`
+([`RequiredConfigurationCheck`](../backend/src/main/java/it/energymonitor/backend/config/RequiredConfigurationCheck.java)).
+Se ne manca una, o è vuota, scrive il nome di tutte quelle mancanti e termina
+con codice 1, prima di provare a collegarsi al database:
+
+```text
+ERROR o.s.boot.SpringApplication : Application run failed
+java.lang.IllegalStateException: Configurazione mancante: POSTGRES_USER, POSTGRES_PASSWORD. Impostare le variabili o il file config/<profilo>.env (vedi docs/configuration.md)
+```
+
+Output reale del 01/12/2026, ottenuto avviando il jar con
+`SPRING_PROFILES_ACTIVE=test` senza fornire utente e password.
+
+Senza questo controllo, l'errore arrivava più tardi come
+`Unable to determine Dialect without JDBC metadata`, che non nomina la variabile
+mancante.
+
+### File legacy `.env`
+
+Per compatibilità, il backend importa anche un `.env` nella root del
+repository, **dopo** `config/<profilo>.env`: se esiste, i suoi valori
+prevalgono. È esattamente il guasto qui sotto. Usare solo `config/dev.env` e
+cancellare eventuali `.env` vecchi.
+
+## Guasto diagnosticato
+
+Guasto introdotto volutamente il 01/12/2026 in DEV: un `.env` nella root,
+rimasto da una configurazione precedente, con `POSTGRES_PORT=5432`.
+
+- **Sintomo**: il backend non parte. `curl http://localhost:8080/actuator/health`
+  non risponde. Nel log:
+  `Connection to localhost:5432 refused`, poi
+  `Unable to determine Dialect without JDBC metadata` e
+  `Application run failed`. Il container PostgreSQL però risulta avviato.
+- **Ipotesi**: nel percorso backend → database sono coinvolti tre elementi:
+    1. il container PostgreSQL (spento o su un'altra porta?);
+    2. i valori di host e porta che il backend usa davvero;
+    3. il file da cui quei valori arrivano.
+- **Verifica**:
+    - `docker port energymonitor-postgres` → `5432/tcp -> 0.0.0.0:5433`.
+      Il database è acceso e ascolta sulla **5433**.
+    - `Select-String POSTGRES_PORT config\dev.env` → `POSTGRES_PORT=5433`.
+      Il file di DEV è corretto.
+    - Il log dice invece `localhost:5432`. Quindi il valore effettivo arriva da
+      un'altra sorgente. In `application.properties`, `spring.config.import`
+      carica anche `./.env` e `../.env` dopo `config/<profilo>.env`.
+    - `Get-Content .env` → `POSTGRES_PORT=5432`.
+- **Causa**: il `.env` legacy nella root viene importato dopo
+  `config/dev.env` e sovrascrive la porta corretta con `5432`.
+- **Correzione**: cancellato `.env` dalla root (una sola modifica). Al nuovo
+  avvio, `curl http://localhost:8080/actuator/health` →
+  `{"groups":["liveness","readiness"],"status":"UP"}` e
+  `GET /api/simulators` restituisce i dati di DEV. La precedenza del file
+  legacy è ora documentata qui sopra.

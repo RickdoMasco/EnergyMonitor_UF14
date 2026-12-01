@@ -7,8 +7,15 @@ metadata:
     app: energymonitor
 spec:
   ingressClassName: nginx
+  # Certificato self-signed per il laboratorio: generazione in docs/deployment.md.
+  # Il Secret energymonitor-tls non è nel repository.
+  tls:
+    - hosts:
+        - energymonitor.local
+      secretName: energymonitor-tls
   rules:
-    - http:
+    - host: energymonitor.local
+      http:
         paths:
           - path: /api
             pathType: Prefix
