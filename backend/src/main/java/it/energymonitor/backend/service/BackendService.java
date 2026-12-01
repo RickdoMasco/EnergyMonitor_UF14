@@ -126,7 +126,7 @@ public class BackendService {
 		String token = JWT.CreateJWT(request.email(), userRole);
 		
 		//Restituisco il token al client:
-		return new tokenResponse(token, "Bearer");
+		return new tokenResponse(token, "Bearer", userExist.getEmail(), userRole);
 
 		// return toUser(userExist);
 	}

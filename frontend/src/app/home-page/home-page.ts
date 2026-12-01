@@ -6,17 +6,15 @@ import { CommonModule } from '@angular/common';
 import { ButtonDirective } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { RouterLink } from '@angular/router';
 import { AddNewUser } from '../add-new-user/add-new-user';
 
 @Component({
-    imports: [CommonModule, ButtonDirective, RouterLink, DialogModule, InputTextModule, ToastModule, ReactiveFormsModule],
+    imports: [CommonModule, ButtonDirective, RouterLink, DialogModule, InputTextModule, ReactiveFormsModule],
     selector: 'home-page',
     templateUrl: 'home-page.html',
     standalone: true,
-    providers: [MessageService]
 })
 export class homePage {
     private readonly router = inject(Router);

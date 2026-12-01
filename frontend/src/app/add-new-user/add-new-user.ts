@@ -17,7 +17,6 @@ import { OnInit } from '@angular/core';
   selector: 'app-add-new-user',
   styleUrl: './add-new-user.css',
   templateUrl: './add-new-user.html',
-  providers: [MessageService],
 })
 export class AddNewUser implements OnInit{
     private readonly http = inject(HttpClient);

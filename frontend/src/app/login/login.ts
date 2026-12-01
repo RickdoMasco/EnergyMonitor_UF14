@@ -16,7 +16,6 @@ import { Ilogin } from '../interfaces/login.interface';
   selector: 'app-login',
   styleUrl: './login.css',
   templateUrl: './login.html',
-  providers: [MessageService],
 })
 export class Login {
     private readonly fb = inject(FormBuilder);
@@ -35,11 +34,12 @@ export class Login {
             next: (res: Ilogin) => {
                 this.messageService.add({
                     severity: 'success',
-                    summary: 'OK',
-                    detail:'Login effettuato con successo',
+                    summary: 'Login effettuato come: ' + res.role + '!',
+                    detail:'ciao ' + res.email + '!',
                     life: 6000
                 });
-                localStorage.setItem('token', res.accessToken);
+                localStorage.setItem('token', res.accessToken)
+                localStorage.setItem('role', res.role)
                 this.router.navigate(['home']);
             },
             error: (err) => {

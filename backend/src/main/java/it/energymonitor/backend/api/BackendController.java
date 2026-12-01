@@ -39,7 +39,7 @@ public class BackendController {
 	 * @param accessToken
 	 * @param tokenType
 	*/
-	public record tokenResponse(String accessToken, String tokenType) {};
+	public record tokenResponse(String accessToken, String tokenType, String email, String role) {};
 
 
 	private final BackendService service;
