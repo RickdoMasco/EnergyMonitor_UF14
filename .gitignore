@@ -4,6 +4,8 @@ node_modules/
 .env.*
 !.env.example
 config/*.env
+# TEST non contiene secret: è versionato (docs/configuration.md)
+!config/test.env
 
 .vscode/*
 
