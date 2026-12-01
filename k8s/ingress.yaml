@@ -1,0 +1,33 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: energymonitor-ingress
+  namespace: default
+  labels:
+    app: energymonitor
+spec:
+  ingressClassName: nginx
+  # Certificato self-signed per il laboratorio: generazione in docs/deployment.md.
+  # Il Secret energymonitor-tls non è nel repository.
+  tls:
+    - hosts:
+        - energymonitor.local
+      secretName: energymonitor-tls
+  rules:
+    - host: energymonitor.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: energymonitor-backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: energymonitor-frontend
+                port:
+                  number: 80

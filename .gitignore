@@ -4,7 +4,15 @@ node_modules/
 .env.*
 !.env.example
 config/*.env
+# TEST non contiene secret: è versionato (docs/configuration.md)
+!config/test.env
 
 .vscode/*
 
 config.json
+config/config.json
+
+# Kubernetes: local secret copy containing database credentials
+k8s/energymonitor-postgres-secret.local.yaml
+# Kubernetes: certificato e chiave TLS generati in locale (docs/deployment.md)
+k8s/tls/

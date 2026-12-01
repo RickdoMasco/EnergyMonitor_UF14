@@ -1,0 +1,70 @@
+# Pipeline CI (lezione 11): build e test a ogni pull request verso develop e main.
+# Una PR si integra solo se tutti e tre i job passano.
+name: CI
+
+on:
+    pull_request:
+        branches: [develop, main]
+    push:
+        branches: [develop, main]
+
+permissions:
+    contents: read
+
+jobs:
+    backend:
+        name: Backend — unit e integrazione
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: backend
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: '21'
+            - uses: gradle/actions/setup-gradle@v4
+            # check = test (unit) + integrationTest (PostgreSQL con Testcontainers:
+            # Docker è già disponibile sui runner ubuntu di GitHub)
+            - run: ./gradlew check bootJar --no-daemon
+            - name: Report dei test
+              if: failure()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: backend-test-reports
+                  path: backend/build/reports/tests/
+
+    frontend:
+        name: Frontend — test e build
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: frontend
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+                  cache: npm
+                  cache-dependency-path: frontend/package-lock.json
+            - run: npm ci
+            # set-env.js legge config.json: in CI basta il template, senza licenza reale
+            - run: cp ../config.json.example ../config.json
+            - run: npm run pre-config
+            - run: npx ng test --watch=false
+            - run: npm run build
+
+    dependencies:
+        name: Dipendenze — controllo CVE
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            # OSV-Scanner sui lockfile di backend e frontend: fallisce se trova
+            # vulnerabilità note (docs/security-review.md, C7)
+            - name: OSV-Scanner
+              run: >
+                  docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.2.2
+                  scan source
+                  --lockfile /src/backend/gradle.lockfile
+                  --lockfile /src/frontend/package-lock.json
