@@ -10,3 +10,4 @@ data:
   POSTGRES_HOST: "host.docker.internal"
   POSTGRES_PORT: "5433"
   POSTGRES_DB: "energymonitor_test"
+  JWT_TTL_SECONDS: "3600"

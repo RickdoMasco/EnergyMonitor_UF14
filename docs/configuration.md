@@ -12,14 +12,18 @@
 Il backend legge queste variabili all'avvio. Se manca una variabile
 obbligatoria, l'avvio si ferma subito (vedi [Comportamento all'avvio](#comportamento-allavvio)).
 
-| Variabile                | Scopo                                                        | Default     | Obbligatoria | Ambiente(i)                                                          |
-| ------------------------ | ------------------------------------------------------------ | ----------- | ------------ | -------------------------------------------------------------------- |
-| `SPRING_PROFILES_ACTIVE` | profilo Spring; sceglie anche il file `config/<profilo>.env` | `dev`       | No           | DEV `dev`, TEST `test`                                               |
-| `POSTGRES_HOST`          | host del database visto dal backend                          | `localhost` | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host) |
-| `POSTGRES_PORT`          | porta del database                                           | `5432`      | No           | `5433` in entrambi (porta pubblicata da Docker Compose)              |
-| `POSTGRES_DB`            | nome del database                                            | nessuno     | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                       |
-| `POSTGRES_USER`          | utente del database                                          | nessuno     | Sì           | uguale in tutti (secret in TEST)                                     |
-| `POSTGRES_PASSWORD`      | password del database                                        | nessuno     | Sì           | secret, mai nel repository                                           |
+| Variabile                | Scopo                                                          | Default     | Obbligatoria | Ambiente(i)                                                          |
+| ------------------------ | -------------------------------------------------------------- | ----------- | ------------ | -------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE` | profilo Spring; sceglie anche il file `config/<profilo>.env`   | `dev`       | No           | DEV `dev`, TEST `test`                                               |
+| `POSTGRES_HOST`          | host del database visto dal backend                            | `localhost` | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host) |
+| `POSTGRES_PORT`          | porta del database                                             | `5432`      | No           | `5433` in entrambi (porta pubblicata da Docker Compose)              |
+| `POSTGRES_DB`            | nome del database                                              | nessuno     | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                       |
+| `POSTGRES_USER`          | utente del database                                            | nessuno     | Sì           | uguale in tutti (secret in TEST)                                     |
+| `POSTGRES_PASSWORD`      | password del database                                          | nessuno     | Sì           | secret, mai nel repository                                           |
+| `JWT_SECRET`             | segreto che firma i token di login, almeno 32 byte             | nessuno     | Sì           | secret, mai nel repository; diverso per ambiente                     |
+| `JWT_TTL_SECONDS`        | durata del token di login, in secondi                          | `3600`      | No           | `3600` in entrambi                                                   |
+| `ADMIN_EMAIL`            | email del primo amministratore, creato all'avvio se non esiste | nessuno     | No           | secret in TEST                                                       |
+| `ADMIN_PASSWORD`         | password del primo amministratore                              | nessuno     | No           | secret, mai nel repository                                           |
 
 Il frontend non legge variabili d'ambiente a runtime: chiama sempre `/api` sulla
 stessa origine. In DEV ci pensa il proxy di `ng serve` ([`frontend/proxy.conf.json`](../frontend/proxy.conf.json)
@@ -99,10 +103,11 @@ Docker):
 
 ## Secret
 
-| Valore                               | DEV                                               | TEST                                                                                                                                                                                      |
-| ------------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`, `POSTGRES_USER` | `config/dev.env`, escluso da Git (`config/*.env`) | Secret `energymonitor-postgres-secret`, applicato da `k8s/energymonitor-postgres-secret.local.yaml` (escluso da Git), template in [`k8s/secret-example.yaml`](../k8s/secret-example.yaml) |
-| Licenza PrimeUI                      | `config/config.json`, escluso da Git              | stesso file, copiato nell'immagine del frontend in build                                                                                                                                  |
+| Valore                                        | DEV                                               | TEST                                                                                                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`, `POSTGRES_USER`          | `config/dev.env`, escluso da Git (`config/*.env`) | Secret `energymonitor-postgres-secret`, applicato da `k8s/energymonitor-postgres-secret.local.yaml` (escluso da Git), template in [`k8s/secret-example.yaml`](../k8s/secret-example.yaml) |
+| `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | `config/dev.env`                                  | stesso Secret `energymonitor-postgres-secret`                                                                                                                                             |
+| Licenza PrimeUI                               | `config/config.json`, escluso da Git              | stesso file, copiato nell'immagine del frontend in build                                                                                                                                  |
 
 Nel repository ci sono solo segnaposto (`.env.example`,
 `k8s/secret-example.yaml`, `config.json.example`). Il Secret di Kubernetes è
@@ -113,8 +118,8 @@ cambiata la password.
 
 ## Comportamento all'avvio
 
-All'avvio il backend controlla `POSTGRES_DB`, `POSTGRES_USER` e
-`POSTGRES_PASSWORD`
+All'avvio il backend controlla `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD` e `JWT_SECRET`
 ([`RequiredConfigurationCheck`](../backend/src/main/java/it/energymonitor/backend/config/RequiredConfigurationCheck.java)).
 Se ne manca una, o è vuota, scrive il nome di tutte quelle mancanti e termina
 con codice 1, prima di provare a collegarsi al database:
@@ -125,7 +130,11 @@ java.lang.IllegalStateException: Configurazione mancante: POSTGRES_USER, POSTGRE
 ```
 
 Output reale del 01/12/2026, ottenuto avviando il jar con
-`SPRING_PROFILES_ACTIVE=test` senza fornire utente e password.
+`SPRING_PROFILES_ACTIVE=test` senza fornire utente e password, prima che
+`JWT_SECRET` entrasse tra le variabili controllate. Un `JWT_SECRET` presente ma
+più corto di 32 byte ferma comunque l'avvio, con un errore `WeakKeyException`.
+Senza `ADMIN_EMAIL` e `ADMIN_PASSWORD` il backend parte, ma non crea il primo
+amministratore e lo segnala nei log.
 
 Senza questo controllo, l'errore arrivava più tardi come
 `Unable to determine Dialect without JDBC metadata`, che non nomina la variabile
