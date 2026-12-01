@@ -14,3 +14,5 @@ config/config.json
 
 # Kubernetes: local secret copy containing database credentials
 k8s/energymonitor-postgres-secret.local.yaml
+# Kubernetes: certificato e chiave TLS generati in locale (docs/deployment.md)
+k8s/tls/

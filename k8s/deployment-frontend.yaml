@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: energymonitor-frontend:local
+          image: energymonitor-frontend:0.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
