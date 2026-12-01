@@ -26,26 +26,18 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @SpringBootTest
+@Import(PostgresTestcontainerConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class MeasurementApiTests {
-
-	@DynamicPropertySource
-	static void configureDatasource(DynamicPropertyRegistry registry) {
-		registry.add("spring.datasource.url",
-				() -> "jdbc:h2:mem:energymonitor_test;DB_CLOSE_DELAY=-1");
-		registry.add("spring.datasource.username", () -> "sa");
-		registry.add("spring.datasource.password", () -> "");
-	}
 
 	@Autowired
 	private BackendService service;

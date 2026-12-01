@@ -36,10 +36,14 @@ migrazioni SQL manuali.
 ## Test
 
 ```powershell
-.\backend\gradlew.bat -p backend test
+.\backend\gradlew.bat -p backend test              # unit: src/test, senza database
+.\backend\gradlew.bat -p backend integrationTest   # integrazione: src/integrationTest, PostgreSQL reale
+.\backend\gradlew.bat -p backend check             # tutti e due
 ```
 
-I test usano H2 in memoria e non richiedono un database PostgreSQL o Docker.
+Gli unit test verificano la logica senza Spring né database. I test di
+integrazione chiamano l'API su un PostgreSQL 17 avviato da Testcontainers,
+quindi richiedono Docker in esecuzione.
 
 ## Configurazione locale
 
