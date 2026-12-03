@@ -10,6 +10,7 @@ import { MessageService } from 'primeng/api';
 import { CommonModule } from '@angular/common';
 import { homePage } from '../home-page/home-page';
 import { Ilogin } from '../interfaces/login.interface';
+import { AuthService } from '../services/auth-service';
 
 @Component({
   imports: [ReactiveFormsModule, FormsModule, InputTextModule, ButtonDirective, CommonModule],
@@ -23,12 +24,16 @@ export class Login {
     private readonly router = inject(Router);
     private readonly messageService = inject(MessageService);
 
+    private authService = inject(AuthService)
 
     formLogin = this.fb.group({
         email: ['', [Validators.email, Validators.required, Validators.minLength(1), Validators.maxLength(40)]],
         password: ['', [Validators.required, Validators.minLength(1)]],
     });
 
+    /**
+     * Chiama il metodo di authService (che si occuperà di gestire l'autenticazione)
+     */
     submit(){
         this.http.post<Ilogin>('/api/login', this.formLogin.value).subscribe({
             next: (res: Ilogin) => {
@@ -38,12 +43,17 @@ export class Login {
                     detail:'ciao ' + res.email + '!',
                     life: 6000
                 });
-                localStorage.setItem('token', res.accessToken)
-                localStorage.setItem('role', res.role)
-                this.router.navigate(['home']);
+
+                this.authService.authenticate(res.role, res.accessToken, res.email)
+
             },
             error: (err) => {
-                console.error(err);
+                  this.messageService.add({
+                    severity: 'error',
+                    summary: err,
+                    detail: '',
+                    life: 6000
+                });
             }
         });
     }

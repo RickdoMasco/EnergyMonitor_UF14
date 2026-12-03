@@ -53,12 +53,15 @@ export class AddNewUser implements OnInit{
                 });
             }
         });
+        this.formUser.reset();
     }
 
     Irole:Role | undefined;
 
     Roles: Role[] = [];
-    //Prendere la lista di ruoli dal DB
+    /**
+     * Preleva la lista di ruoli per popolare il menu a tendina
+    */ 
     getRoles(){
         this.http.get('/api/roles').subscribe({
             next: (response: any) => {

@@ -10,6 +10,7 @@ import { MessageService } from 'primeng/api';
 import { RouterLink } from '@angular/router';
 import { ipAddressValidator, macAddressValidator } from './validators';
 import { ERROR_TOAST_LIFE_MS } from '../shared/ui.constants';
+import { AuthService } from '../services/auth-service';
 
 @Component({
   imports: [
@@ -29,6 +30,14 @@ export class homePage {
   private readonly http = inject(HttpClient);
   private readonly messageService = inject(MessageService);
   private readonly fb = inject(FormBuilder);
+
+  private authService = inject(AuthService)
+
+  /**
+     * Writable signal che contiente il valore del signal (relativo al ruolo) di authService; 
+     * Utilizzato per gestire in modo dinamico i componenti della homepage
+  */
+  userRole = this.authService.userRole;
 
   visible = false;
   submitting = false;
