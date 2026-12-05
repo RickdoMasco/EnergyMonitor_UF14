@@ -76,6 +76,11 @@ export class homePage {
     });
   }
 
+  /**
+   * Writable signal per l'UI
+   */
+  userEmail = this.authService.userEmail;
+
   private showValidationToast(): void {
     const details: string[] = [];
     if (this.form.get('ipAddress')?.hasError('required')) {

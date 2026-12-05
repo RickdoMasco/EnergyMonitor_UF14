@@ -57,4 +57,32 @@ export class Login {
             }
         });
     }
+
+
+    /**
+     * Gestione del caso in cui l'utente arrivi alla pagina di login anche se è già autenticato
+     */
+
+    userEmail = this.authService.userEmail;
+
+    /**
+     * Controlla se l'utente è già loggato per gestire correttamente la UI:
+     */
+    isUserLoggedIn(){
+        return this.authService.checkToken()
+    }
+
+    /**
+     * Quando viene cliccato "Rientra e continua sessione"
+     */
+    goToHome(){
+        this.router.navigate(['home']);
+    }
+
+    /**
+     * Quando viene cliccato "Logout ed esegui un nuovo accesso"
+     */
+    logout(){
+        this.authService.clearAuth()
+    }
 }
