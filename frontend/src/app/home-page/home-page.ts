@@ -6,11 +6,11 @@ import { CommonModule } from '@angular/common';
 import { ButtonDirective } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { RouterLink } from '@angular/router';
 import { ipAddressValidator, macAddressValidator } from './validators';
 import { ERROR_TOAST_LIFE_MS } from '../shared/ui.constants';
+import { AuthService } from '../services/auth-service';
 
 @Component({
   imports: [
@@ -19,19 +19,25 @@ import { ERROR_TOAST_LIFE_MS } from '../shared/ui.constants';
     RouterLink,
     DialogModule,
     InputTextModule,
-    ToastModule,
     ReactiveFormsModule,
   ],
   selector: 'home-page',
   templateUrl: 'home-page.html',
   standalone: true,
-  providers: [MessageService],
 })
 export class homePage {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   private readonly messageService = inject(MessageService);
   private readonly fb = inject(FormBuilder);
+
+  private authService = inject(AuthService)
+
+  /**
+     * Writable signal che contiente il valore del signal (relativo al ruolo) di authService; 
+     * Utilizzato per gestire in modo dinamico i componenti della homepage
+  */
+  userRole = this.authService.userRole;
 
   visible = false;
   submitting = false;
@@ -69,6 +75,11 @@ export class homePage {
       },
     });
   }
+
+  /**
+   * Writable signal per l'UI
+   */
+  userEmail = this.authService.userEmail;
 
   private showValidationToast(): void {
     const details: string[] = [];

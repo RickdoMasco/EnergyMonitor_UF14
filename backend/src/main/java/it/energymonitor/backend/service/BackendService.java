@@ -1,32 +1,62 @@
 package it.energymonitor.backend.service;
 
+import it.energymonitor.backend.api.BackendController.loginRequest;
+import it.energymonitor.backend.api.BackendController.tokenResponse;
 import it.energymonitor.backend.api.BackendRequests.CreateMeasurement;
 import it.energymonitor.backend.api.BackendRequests.CreateSimulator;
+import it.energymonitor.backend.api.BackendRequests.CreateUser;
 import it.energymonitor.backend.domain.IngestionOutcome;
 import it.energymonitor.backend.domain.MacAddress;
 import it.energymonitor.backend.domain.Measurement;
 import it.energymonitor.backend.domain.SensorSimulator;
+import it.energymonitor.backend.domain.User;
+import it.energymonitor.backend.domain.UserRole;
+import it.energymonitor.backend.domain.Role;
+
+
 import it.energymonitor.backend.persistence.entity.MeasurementEntity;
 import it.energymonitor.backend.persistence.entity.QuantityEntity;
+import it.energymonitor.backend.persistence.entity.RoleEntity;
 import it.energymonitor.backend.persistence.entity.SensorSimulatorEntity;
+import it.energymonitor.backend.persistence.entity.UserEntity;
+import it.energymonitor.backend.persistence.entity.UserRoleEntity;
+
 import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.QuantityRepository;
+import it.energymonitor.backend.persistence.repository.RoleRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
+import it.energymonitor.backend.persistence.repository.UserRepository;
+import it.energymonitor.backend.persistence.repository.UserRoleRepository;
+
+
 import lombok.RequiredArgsConstructor;
+
+import java.security.Key;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
-@RequiredArgsConstructor
+@RequiredArgsConstructor 
 public class BackendService {
 
-	private final SensorSimulatorRepository simulatorRepository;
+    private final SensorSimulatorRepository simulatorRepository;
 	private final QuantityRepository quantityRepository;
 	private final MeasurementRepository measurementRepository;
+	private final UserRepository userRepo;
+	private final RoleRepository roleRepo; 
+	private final UserRoleRepository userRoleRepo; 
 
+	private final JwtService JWT;
+	private final PasswordEncoder passwordEncoder;
+
+    
 	public SensorSimulator createSimulator(CreateSimulator request) {
 		requireRequest(request);
 		String ipAddress = normalizeRequired(request.ipAddress(), "ipAddress");
@@ -48,6 +78,69 @@ public class BackendService {
 				.map(this::toSimulator)
 				.toList();
 	}
+
+
+	public List<Role> getRoles(){ //Mapper da Entity a DTO per i ruoli
+		return roleRepo.findAll().stream().
+			map(this::toRole) 
+			.toList(); 
+	}
+
+
+	@Transactional 
+	public UserRole createUser (CreateUser request){ 
+		String nome = request.nome();
+		String cognome = request.cognome();
+		String email = request.email();
+		String password = request.password();
+
+		Long roleId = request.roleId();
+
+		RoleEntity role = roleRepo.findById(roleId).orElseThrow(() -> new RuntimeException("Ruolo non trovato con id: " + roleId));
+
+		UserEntity user = userRepo.save(new UserEntity(nome, cognome, email, passwordEncoder.encode(password)));
+
+		UserRoleEntity userRole = new UserRoleEntity(user, role);
+
+		userRoleRepo.save(userRole);
+		
+		return toUserRole(userRole);
+	}
+	
+
+	/**
+	 * @param request un oggetto che segue la strutta del DTO di richiesta esclusivo per il login (definito dentro BackendController.java)
+	 * @return un oggetto di tipo tokenResponse che rappresenta il token restituito al client
+	 */
+	public tokenResponse login (loginRequest request){
+		UserEntity userExist = userRepo.findByEmail(request.email())
+			.orElseThrow(() -> new ResponseStatusException(
+				HttpStatus.UNAUTHORIZED, "Email o password errati"));
+	
+		String password =  request.password();
+		if (!passwordEncoder.matches(password, userExist.getPasswordHash())) {
+			throw new ResponseStatusException(
+					HttpStatus.UNAUTHORIZED, "Email o password errati"
+        	);
+   		}
+		
+		//Ricerca del ruolo dell'utente a cui deve venire generato il token:
+		UserRoleEntity userExistRole = userRoleRepo.findByUser(userExist)
+			.orElseThrow(() -> new ResponseStatusException(
+				HttpStatus.UNAUTHORIZED, "Email o password errati"));
+
+		String userRole = userExistRole.getRole().getName();
+
+
+		//Generazione del token per quell'utente:
+		String token = JWT.CreateJWT(request.email(), userRole);
+		
+		//Restituisco il token al client:
+		return new tokenResponse(token, "Bearer", userExist.getEmail(), userRole);
+
+		// return toUser(userExist);
+	}
+		
 
 	public Measurement createMeasurement(CreateMeasurement request) {
 		requireRequest(request);
@@ -141,4 +234,27 @@ public class BackendService {
 				entity.getUnit(),
 				entity.getMeasuredAt());
 	}
+
+	private User toUser(UserEntity Userentity){  //crea il DTO di User partendo da una User Entity data come parametro
+		return new User(
+			Userentity.getId(), 
+			Userentity.getNome(),
+			Userentity.getCognome(),
+			Userentity.getEmail()
+			);
+	}
+
+	private Role toRole(RoleEntity Roleentity){  //crea il DTO di Role partendo da una Role Entity data come parametro
+		return new Role(
+			Roleentity.getId(),
+			Roleentity.getName() 
+		);
+	} 
+
+	private UserRole toUserRole(UserRoleEntity userRoleEntity){  //crea il DTO di userRole partendo da una userRole Entity data come parametro
+		return new UserRole(
+			toUser(userRoleEntity.getUser()),
+			toRole(userRoleEntity.getRole())
+		);
+	} 
 }

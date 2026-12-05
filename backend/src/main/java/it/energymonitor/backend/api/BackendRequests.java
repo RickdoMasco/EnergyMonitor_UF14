@@ -8,6 +8,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Pattern;
 
+
+
 public final class BackendRequests {
 
 	public static final String IP_ADDRESS_PATTERN =
@@ -58,4 +60,12 @@ public final class BackendRequests {
 
 			Instant measuredAt) {
 	}
+
+	public record CreateUser(
+		@NotNull String nome,
+		@NotNull String cognome,
+		@NotNull String email,
+		@NotNull String password,
+		@NotNull Long roleId 	//Un'utente deve necessariamente avere un ruolo, quindi è stato incluso nel suo DTO
+	){}
 }

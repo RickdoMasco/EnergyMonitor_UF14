@@ -16,7 +16,10 @@ import it.energymonitor.backend.persistence.entity.QuantityEntity;
 import it.energymonitor.backend.persistence.entity.SensorSimulatorEntity;
 import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.QuantityRepository;
+import it.energymonitor.backend.persistence.repository.RoleRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
+import it.energymonitor.backend.persistence.repository.UserRepository;
+import it.energymonitor.backend.persistence.repository.UserRoleRepository;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Logica di registrazione e acquisizione, senza Spring né database. */
 @ExtendWith(MockitoExtension.class)
@@ -38,11 +42,27 @@ class BackendServiceTests {
 	@Mock
 	private MeasurementRepository measurementRepository;
 
+	@Mock
+	private UserRepository userRepository;
+
+	@Mock
+	private RoleRepository roleRepository;
+
+	@Mock
+	private UserRoleRepository userRoleRepository;
+
+	@Mock
+	private JwtService jwtService;
+
+	@Mock
+	private PasswordEncoder passwordEncoder;
+
 	private BackendService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new BackendService(simulatorRepository, quantityRepository, measurementRepository);
+		service = new BackendService(simulatorRepository, quantityRepository, measurementRepository,
+				userRepository, roleRepository, userRoleRepository, jwtService, passwordEncoder);
 	}
 
 	@Test

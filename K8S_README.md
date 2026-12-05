@@ -88,6 +88,20 @@ locale:
 kubectl apply -f k8s/energymonitor-postgres-secret.local.yaml
 ```
 
+Lo stesso Secret contiene i valori del login, da impostare nel file locale
+prima di applicarlo:
+
+- `JWT_SECRET`: stringa casuale di almeno 32 byte che firma i token. Se manca
+  o è più corta il backend non parte;
+- `ADMIN_EMAIL` e `ADMIN_PASSWORD`: credenziali del primo amministratore, che
+  il backend crea all'avvio se non esiste già un utente con quella email.
+
+La durata dei token è `JWT_TTL_SECONDS`, in secondi: non è un segreto e ha
+come default `3600`; per cambiarla si aggiunge la variabile a
+`k8s/configmap.yaml`. Dopo aver modificato Secret o ConfigMap, riapplicali e
+riavvia il backend con
+`kubectl rollout restart deployment/energymonitor-backend`.
+
 Il file `k8s/energymonitor-postgres-secret.local.yaml` è escluso da Git.
 Non committarlo e non inserire credenziali reali nei manifest versionati.
 
@@ -219,6 +233,8 @@ Cause frequenti:
 - `host.docker.internal` non è raggiungibile dal cluster;
 - il Secret applicato ha il nome errato o contiene ancora il valore
   segnaposto;
+- nel Secret manca `JWT_SECRET` (nei log: `Configurazione mancante: JWT_SECRET`)
+  o è più corto di 32 byte (nei log: `WeakKeyException`);
 - il JAR non è stato rigenerato prima di costruire l'immagine backend;
 - il cluster non vede l'immagine locale usata dal Deployment.
 

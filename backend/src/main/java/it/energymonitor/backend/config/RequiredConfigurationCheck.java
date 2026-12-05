@@ -14,7 +14,7 @@ import org.springframework.core.env.Environment;
 public class RequiredConfigurationCheck
 		implements ApplicationListener<ApplicationEnvironmentPreparedEvent>, Ordered {
 
-	static final List<String> REQUIRED = List.of("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD");
+	static final List<String> REQUIRED = List.of("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "JWT_SECRET");
 
 	@Override
 	public void onApplicationEvent(ApplicationEnvironmentPreparedEvent event) {
