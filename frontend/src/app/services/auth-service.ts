@@ -38,7 +38,12 @@ export class AuthService {
         this.userEmail.set(email);
 
         localStorage.setItem('token', token)
-        this.router.navigate(['home']);
+
+        localStorage.setItem('email', email)
+
+        if (localStorage.getItem('token') != null){
+            this.router.navigate(['home']);
+        }
     }
 
 
@@ -55,4 +60,26 @@ export class AuthService {
         this.userEmail.set(null);
         this.router.navigate(['/'])
     }
+
+
+    checkToken(){
+        if(!(localStorage.getItem('token') == null)){
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    /**
+     * Controlla l'esistenza del ruolo dell'utente attualmente autenticato dentro il localstorage, e se è presente, 
+     * lo restituisce 
+     */
+    checkRole(){
+        if(!(localStorage.getItem('role') == null)){
+            return localStorage.getItem('role')
+        } else {
+            return false
+        }
+    }
+
 }
