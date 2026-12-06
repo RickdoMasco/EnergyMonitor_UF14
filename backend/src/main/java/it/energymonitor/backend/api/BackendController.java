@@ -15,6 +15,8 @@ import it.energymonitor.backend.service.BackendService;
 import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +36,13 @@ public class BackendController {
 	 * @param username
 	 * @param password
 	*/
-	public record loginRequest(String email, String password) {};
+	public record loginRequest(
+		@Pattern(regexp = BackendRequests.EMAIL_PATTERN, message = "Formato email non valido")
+		String email, 
+
+		@Size(min = BackendRequests.MIN_SIZE_PASSWORD, max = BackendRequests.MAX_SIZE_PASSWORD, message = "La password deve essere tra 8 e 64 caratteri")
+		String password
+	) {};
 
 
 	/**
@@ -80,7 +88,7 @@ public class BackendController {
 	} 
 	
 	@PostMapping("/login")
-	public tokenResponse login(@RequestBody loginRequest request){
+	public tokenResponse login(@Valid @RequestBody loginRequest request){
 		return service.login(request);
 	}
 	
