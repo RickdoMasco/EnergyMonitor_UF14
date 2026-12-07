@@ -31,10 +31,14 @@ import it.energymonitor.backend.persistence.repository.UserRoleRepository;
 
 import lombok.RequiredArgsConstructor;
 
+import java.lang.System.Logger;
 import java.security.Key;
 import java.time.Instant;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Objects;
+
+import org.hibernate.engine.jdbc.env.internal.LobCreationLogging_.logger;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -94,15 +98,20 @@ public class BackendService {
 		String email = request.email();
 		String password = request.password();
 
-		Long roleId = request.roleId();
-
-		RoleEntity role = roleRepo.findById(roleId).orElseThrow(() -> new RuntimeException("Ruolo non trovato con id: " + roleId));
-
 		UserEntity user = userRepo.save(new UserEntity(nome, cognome, email, passwordEncoder.encode(password)));
 
-		UserRoleEntity userRole = new UserRoleEntity(user, role);
 
-		userRoleRepo.save(userRole);
+		List<Long> requestRoleIds = request.roleId();
+		ListIterator<Long> i = requestRoleIds.listIterator();
+		List <RoleEntity> a;
+
+		//ricavare tutte le RoleEntity che hanno l'id corrispondente al ruolo inviato dal client e salvare il collegamento tra user e role(j) nel DB,
+		//dove j rappresenta il singolo ruolo tra la lista di ruoli dati dall'utente
+		for(int j=0; j<requestRoleIds.size(); j++){
+			RoleEntity role = roleRepo.findById(requestRoleIds.get(j)).orElseThrow(() -> new RuntimeException("Ruolo non trovato con id: " + i));
+			a.add(role);
+			UserRoleEntity userRole = new UserRoleEntity(user, a.get(j));
+		}
 		
 		return toUserRole(userRole);
 	}

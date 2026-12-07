@@ -2,6 +2,7 @@ package it.energymonitor.backend.api;
 
 import it.energymonitor.backend.domain.ValidationLimits;
 import java.time.Instant;
+import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -85,6 +86,7 @@ public final class BackendRequests {
 		@Size(min = MIN_SIZE_PASSWORD, max = MAX_SIZE_PASSWORD, message = "La password deve essere di lunghezza compresa tra 8 e 64 caratteri")
 		@NotNull String password,
 
-		@NotNull Long roleId 	//Un'utente deve necessariamente avere un ruolo, quindi è stato incluso nel suo DTO
+
+		@NotNull List<Long> roleId 	//Un'utente deve necessariamente avere almeno un ruolo e massimo 3 ruoli. 
 	){}
 }
