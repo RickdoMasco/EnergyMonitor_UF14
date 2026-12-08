@@ -86,7 +86,7 @@ public final class BackendRequests {
 		@Size(min = MIN_SIZE_PASSWORD, max = MAX_SIZE_PASSWORD, message = "La password deve essere di lunghezza compresa tra 8 e 64 caratteri")
 		@NotNull String password,
 
-
-		@NotNull List<Long> roleId 	//Un'utente deve necessariamente avere almeno un ruolo e massimo 3 ruoli. 
+		//Un'utente deve necessariamente avere almeno un ruolo e massimo 3 ruoli. Questo campo contiente tutti i possibili ruoli che un utente può assumere
+		@NotNull List<Long> roleIds 	
 	){}
 }

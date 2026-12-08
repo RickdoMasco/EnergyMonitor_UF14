@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 
 import javax.crypto.SecretKey;
 
@@ -39,7 +40,7 @@ public class JwtService {
      * @return una String contenente la parte di token dove sono contenuti i dati relativi alla data di creazione e di scadenza del token, insieme al ruolo associato all'email
      *  
      */
-    public String CreateJWT(String email, String role){
+    public String CreateJWT(String email, List<String> roles){
         Instant now = Instant.now(); 
         Instant expirationDate = now.plusSeconds(TTL); //il momento in cui il token non sarà più valido, ricavato dal momento in cui è stato creato sommato a il suo TTL
 
@@ -47,7 +48,7 @@ public class JwtService {
             .subject(email)
             .issuedAt(Date.from(now))
             .expiration(Date.from(expirationDate))
-            .claim("role", role)
+            .claim("roles", roles)
             .signWith(key)
             .compact(); //trasforma il token appena creato in una String, in modo che possa essere restituito
     }
