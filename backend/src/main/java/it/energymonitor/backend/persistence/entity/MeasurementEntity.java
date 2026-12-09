@@ -9,6 +9,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -16,7 +17,9 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 @Entity
-@Table(name = "measurements")
+@Table(
+		name = "measurements",
+		indexes = @Index(name = "idx_measurements_simulator_measured_at", columnList = "simulator_id, measured_at"))
 @RequiredArgsConstructor
 @Getter
 public class MeasurementEntity {

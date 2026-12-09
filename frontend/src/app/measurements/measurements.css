@@ -1,0 +1,38 @@
+/* Barre dell'andamento, come il trend della dashboard. */
+.trend-list {
+  display: grid;
+  gap: 10px;
+}
+
+.trend-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr minmax(80px, auto);
+  gap: 10px;
+  align-items: center;
+  font-size: 0.8rem;
+  color: #52607a;
+}
+
+.trend-row strong {
+  color: #172033;
+  text-align: right;
+}
+
+.trend-track {
+  height: 10px;
+  border-radius: 10px;
+  background: #edf0f7;
+  overflow: hidden;
+}
+
+.trend-value {
+  height: 100%;
+  border-radius: inherit;
+  background: #4f46e5;
+}
+
+.result-count {
+  margin: 0 0 8px;
+  color: #52607a;
+  font-size: 0.85rem;
+}
