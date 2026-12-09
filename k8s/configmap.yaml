@@ -10,3 +10,4 @@ data:
   POSTGRES_HOST: "host.docker.internal"
   POSTGRES_PORT: "5433"
   POSTGRES_DB: "energymonitor_test"
+  SOURCE_OFFLINE_AFTER_SECONDS: "300"
