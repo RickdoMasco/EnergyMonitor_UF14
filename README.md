@@ -52,6 +52,7 @@ Ogni ambiente ha la sua guida. Parti da qui e apri quella che ti serve:
 | ------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Sviluppo locale     | [backend/README.md](./backend/README.md) + [frontend/README.md](./frontend/README.md) | Backend su `:8080`, frontend su `:4200`, PostgreSQL in Docker |
 | Kubernetes          | [K8S_README.md](./K8S_README.md)                                                      | Backend e frontend nel cluster, PostgreSQL in Docker          |
+| Simulatore          | [simulator/README.md](./simulator/README.md)                                          | Più dispositivi simulati che inviano misure via API REST      |
 | Configurazione      | [docs/configuration.md](./docs/configuration.md)                                      | Variabili d'ambiente, file `config/*.env`, profili Spring     |
 | Rilascio e rollback | [docs/deployment.md](./docs/deployment.md)                                            | Procedura di rilascio, checklist, rollback                    |
 
@@ -74,6 +75,7 @@ chiave PrimeNG. I dettagli delle variabili sono in
 | Backend, integrazione | `.\backend\gradlew.bat -p backend integrationTest` | PostgreSQL reale con Testcontainers (serve Docker) |
 | Backend, tutto        | `.\backend\gradlew.bat -p backend check`           | unit + integrazione                                |
 | Frontend              | `npm run test` (da `frontend/`)                    | Vitest via Angular CLI                             |
+| Simulatore            | `node --test` (da `simulator/`)                    | nessun backend richiesto                           |
 
 Il backend risponde su `http://localhost:8080`; se la porta è occupata,
 avvialo con `.\backend\gradlew.bat -p backend bootRun --args='--server.port=18080'`.
@@ -181,6 +183,15 @@ npm exec -- prettier --write "**/*.md"
 │       ├── index.html
 │       ├── main.ts
 │       └── styles.css
+├── simulator/             simulatore Node.js di più dispositivi (nessuna dipendenza)
+│   ├── README.md
+│   ├── package.json
+│   ├── devices.example.json   configurazione d'esempio (devices.json è locale, ignorato da Git)
+│   ├── simulator.js
+│   ├── values.js
+│   ├── helpers.js
+│   └── *.test.js
+
 └── docs/                  documentazione funzionale e tecnica
     ├── API.md
     ├── ai-usage.md

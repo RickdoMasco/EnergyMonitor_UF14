@@ -59,4 +59,13 @@ self-signed: adatto al laboratorio, non a un ambiente esposto a utenti reali.
 Le altre criticità (C1, C2, C5, C8) restano **aperte**: autenticazione, ruoli,
 audit e hash delle password sono nel lavoro RBAC.
 
+- **Simulatore di dispositivi** (`simulator/`): client esterno che usa solo le API REST, senza
+  accesso al database. Il token facoltativo `SIMULATOR_TOKEN` arriva da variabile d'ambiente e
+  non è mai scritto nel file di configurazione né nei log; viene inviato solo sulle chiamate di
+  gestione dei dispositivi. `devices.json` è ignorato da Git. `NODE_TLS_REJECT_UNAUTHORIZED=0`
+  è documentato solo per il certificato self-signed del laboratorio, impostato nella singola
+  sessione PowerShell. Le misure inviate passano dalla stessa validazione del backend di ogni
+  altra sorgente; l'invio delle misure resta pubblico (criticità già nota: autenticazione della
+  sorgente da definire).
+
 La review incrociata di un altro team è ancora da fare.

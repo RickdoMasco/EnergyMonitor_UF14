@@ -301,6 +301,10 @@ Ogni modifica è scritta anche nel log del backend
 > [PlatformHealthTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/PlatformHealthTests.java):
 > stato `UP` senza dettagli sui componenti e nessun altro endpoint Actuator
 > esposto (`/actuator/env`, `/actuator/beans` → `404`).
+>
+> Client di riferimento: il [simulatore di dispositivi](../simulator/README.md) usa
+> `GET`/`POST /api/simulators` (con `Authorization: Bearer` se è impostato `SIMULATOR_TOKEN`)
+> e `POST /api/measurements` con `measuredAt` esplicito, anche nel passato per lo storico.
 
 Il testo di errore `simulatore non trovato` è mantenuto perché fa parte del
 comportamento implementato dall'API v0.1; non indica un'entità distinta nel

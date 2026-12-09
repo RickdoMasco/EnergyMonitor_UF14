@@ -125,6 +125,20 @@ Docker):
 .\backend\gradlew.bat -p backend check             # tutti e due
 ```
 
+## Simulatore di dispositivi
+
+La configurazione dei dispositivi simulati è nel file `simulator/devices.json` (copia locale di
+`simulator/devices.example.json`, ignorata da Git): indirizzo del backend (`apiUrl`), intervallo
+di invio, passo dello storico e, per ogni dispositivo, IP, MAC, stato `offline` e grandezze con
+`min`/`max`. Variabili d'ambiente lette dal simulatore:
+
+| Variabile                      | Obbligatoria | Significato                                                                                     |
+| ------------------------------ | ------------ | ----------------------------------------------------------------------------------------------- |
+| `SIMULATOR_TOKEN`              | no           | token inviato come `Authorization: Bearer` su `GET`/`POST /api/simulators`                      |
+| `NODE_TLS_REJECT_UNAUTHORIZED` | no           | `0` solo in laboratorio verso l'Ingress TEST con certificato self-signed; mai in altri ambienti |
+
+Dettagli in [simulator/README.md](../simulator/README.md).
+
 ## Secret
 
 | Valore                               | DEV                                               | TEST                                                                                                                                                                                      |

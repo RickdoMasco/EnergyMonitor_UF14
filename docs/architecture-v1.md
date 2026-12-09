@@ -108,6 +108,12 @@ deve impedire la consultazione delle misure già registrate. Le sorgenti hanno
 configurazione e stato distinti. L'uso di code o broker non è deciso: dipende
 da frequenze e volumi, ancora da chiarire.
 
+Il generatore è implementato nella cartella [`simulator/`](../simulator/README.md): uno script
+Node.js senza dipendenze che legge i dispositivi da un file JSON esterno, li registra con
+`POST /api/simulators` se mancano e invia le misure con `POST /api/measurements`, un ciclo
+indipendente per dispositivo. Usa solo le API REST, come farebbe un adattatore reale; un
+dispositivo marcato `offline` simula una sorgente non raggiungibile.
+
 ### Interfaccia dati proposta
 
 Il payload JSON proposto include timestamp e unità. Le rotte seguenti sono
