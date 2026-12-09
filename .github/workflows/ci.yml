@@ -1,5 +1,5 @@
 # Pipeline CI (lezione 11): build e test a ogni pull request verso develop e main.
-# Una PR si integra solo se tutti e tre i job passano.
+# Una PR si integra solo se tutti i job passano.
 name: CI
 
 on:
@@ -54,6 +54,20 @@ jobs:
             - run: npm run pre-config
             - run: npx ng test --watch=false
             - run: npm run build
+
+    simulator:
+        name: Simulatore — test
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: simulator
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+            # nessuna dipendenza: niente npm ci, solo il test runner integrato di Node
+            - run: node --test
 
     dependencies:
         name: Dipendenze — controllo CVE

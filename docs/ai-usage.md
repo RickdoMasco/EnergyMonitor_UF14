@@ -178,6 +178,39 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
   dispositivi della dashboard e l'audit delle configurazioni (sezione 7); l'autore
   vero arriverà con l'RBAC.
 
+### Caso 4 — Simulatore Node.js di più dispositivi
+
+- **Dove**: `simulator/` (`simulator.js`, `values.js`, `helpers.js`, `devices.example.json`,
+  test `values.test.js` e `helpers.test.js`, `README.md`).
+
+- **Chiesto**: "Realizza un simulatore di più dispositivi separato dal backend, che usi solo
+  le API REST, con configurazione esterna in JSON, invio periodico indipendente per
+  dispositivo, uno storico di alcuni giorni per mostrare i trend e un dispositivo spento per
+  dimostrare una sorgente non raggiungibile. Node.js senza dipendenze, codice commentato in
+  italiano e funzioni pure testabili."
+
+- **Ottenuto**: script Node.js (ES module, `fetch` globale) che ricava il `simulatorId` per MAC
+  da `GET /api/simulators` o registra il dispositivo, invia lo storico con `--history N` e poi
+  una misura per grandezza ogni `intervalSeconds` con un `setInterval` per dispositivo;
+  generazione dei valori con sinusoide giornaliera e rumore, sempre tra `min` e `max`;
+  controllo della configurazione con messaggi in italiano; token facoltativo
+  `SIMULATOR_TOKEN`.
+
+- **Verificato**: `cd simulator; node --test` (15 test verdi: limiti min–max su un giorno
+  intero e valori casuali estremi, andamento giornaliero, arrotondamento, istanti dello
+  storico, MAC, opzioni, configurazione). Controllo a secco con `apiUrl` verso una porta
+  senza servizio: messaggio "backend non raggiungibile (ECONNREFUSED)" e uscita con codice 1.
+  Prova contro un backend finto locale: dispositivo già registrato ritrovato per MAC,
+  registrazione dei nuovi, `409` gestito escludendo il solo dispositivo, misure rifiutate
+  registrate nel log senza fermare gli altri cicli, header `Authorization` presente solo sulle
+  chiamate `/api/simulators`.
+
+- **Esito**: corretto e tenuto.
+
+- **Perché**: le funzioni di generazione ricevono data e generatore casuale come parametri,
+  quindi i test sono deterministici; la separazione tra funzioni pure e chiamate HTTP rende il
+  codice leggibile e verificabile senza backend.
+
 ## Log dei test generati
 
 | Test                                              | Tipo          | Verificato come                                                                                        | Esito  | Perché                                                       |
