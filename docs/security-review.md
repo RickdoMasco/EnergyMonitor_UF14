@@ -15,14 +15,16 @@
 
 Punti di ingresso non fidati dell'applicazione:
 
-| #   | Ingresso                     | Esposto a   | Stato                                                                                             |
-| --- | ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
-| 1   | `POST /api/simulators`       | chiunque    | **Nessuna autenticazione**                                                                        |
-| 2   | `GET /api/simulators`        | chiunque    | **Nessuna autenticazione**                                                                        |
-| 3   | `POST /api/measurements`     | chiunque    | **Nessuna autenticazione**                                                                        |
-| 4   | Ingress NGINX (`/`, `/api`)  | rete        | solo HTTPS su `energymonitor.local` (certificato self-signed); HTTP rediretto, altri host → `404` |
-| 5   | Dipendenze npm / Gradle      | —           | lockfile npm e Gradle; `npm audit` e OSV-Scanner eseguiti                                         |
-| 6   | PostgreSQL (porta 5433 host) | rete locale | credenziali da `config/dev.env`                                                                   |
+| #   | Ingresso                       | Esposto a   | Stato                                                                                             |
+| --- | ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------- |
+| 1   | `POST /api/simulators`         | chiunque    | **Nessuna autenticazione**                                                                        |
+| 2   | `GET /api/simulators`          | chiunque    | **Nessuna autenticazione**                                                                        |
+| 3   | `POST /api/measurements`       | chiunque    | **Nessuna autenticazione**                                                                        |
+| 4   | Ingress NGINX (`/`, `/api`)    | rete        | solo HTTPS su `energymonitor.local` (certificato self-signed); HTTP rediretto, altri host → `404` |
+| 5   | Dipendenze npm / Gradle        | —           | lockfile npm e Gradle; `npm audit` e OSV-Scanner eseguiti                                         |
+| 6   | PostgreSQL (porta 5433 host)   | rete locale | credenziali da `config/dev.env`                                                                   |
+| 7   | `POST`/`PUT /api/thresholds`   | chiunque    | **Nessuna autenticazione**; input validato lato server; audit                                     |
+| 8   | `GET /api/thresholds`, `/{id}` | chiunque    | **Nessuna autenticazione**                                                                        |
 
 ## Checklist
 
@@ -91,5 +93,18 @@ audit e hash delle password sono nel lavoro RBAC.
       indicato nel javadoc di `MeasurementQueryController`.
     - **Dati sensibili / audit**: nessun dato personale nelle risposte; le operazioni sono di
       sola lettura, quindi non producono righe di audit.
+
+- **Soglie** (`/api/thresholds`):
+    - **C3 (validazione input)**: le soglie sono validate lato server indipendentemente dal form:
+      Bean Validation su `quantity` (obbligatoria, max 100) e `scopeType` (obbligatorio, enum chiuso);
+      nel servizio almeno un limite, limiti finiti, `minValue < maxValue`, `scopeId` obbligatorio per
+      edificio/dispositivo e vietato per "tutti", esistenza del bersaglio (`422`). Una chiamata diretta
+      all'API con valori incoerenti riceve `400`/`422` con messaggio specifico (`ThresholdApiTests`).
+    - **C5 (tracciabilità)**: ogni creazione e modifica di soglia è registrata in `audit_log`
+      (`entity_type = soglia`) con data/ora, azione, valore prima e dopo. Non esiste cancellazione: la
+      disattivazione è una modifica tracciata. C5 resta **parziale**: l'autore è il testo dell'header
+      `X-Autore`, non verificato, finché l'RBAC non lo prende dal token dell'utente autenticato.
+    - **C2 (autorizzazione)**: resta aperta; il ruolo previsto (Responsabile per le modifiche,
+      Operatore per la lettura) è indicato nel javadoc di `ThresholdController`, pronto per `@RequireRole`.
 
 La review incrociata di un altro team è ancora da fare.

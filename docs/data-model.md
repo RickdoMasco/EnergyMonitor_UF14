@@ -220,9 +220,10 @@ il registro delle modifiche (audit); le tabelle sono generate da Hibernate a par
 | Misurazione           | `measurements`      | `MeasurementEntity`     | ID → `id`; dispositivo → `simulator_id` (FK); grandezza → `quantity_id` (FK); Valore → `measurement_value`; UnitaDiMisura → `unit` (max 32 caratteri); DataMisura → `measured_at`; indice `idx_measurements_simulator_measured_at` su (`simulator_id`, `measured_at`) per storico e ultimi valori per dispositivo                                            |
 | Edificio              | `buildings`         | `BuildingEntity`        | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100); Indirizzo → `address` (max 200)                                                                                                                                                                                                                                                                        |
 | Gruppo di dispositivi | `device_groups`     | `DeviceGroupEntity`     | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100)                                                                                                                                                                                                                                                                                                         |
+| Soglia                | `thresholds`        | `ThresholdEntity`       | ID → `id`; grandezza → `quantity` (NOT NULL, max 100 caratteri, minuscolo); Ambito → `scope_type` (`ALL`/`BUILDING`/`DEVICE`, NOT NULL); bersaglio → `scope_id` (id edificio o dispositivo, NULL per `ALL`); ValoreMinimo → `min_value`; ValoreMassimo → `max_value`; Attiva → `active`; DataCreazioneSoglia → `created_at`; DataModifica → `updated_at`     |
 | Modifica (audit)      | `audit_log`         | `AuditLogEntity`        | ID → `id`; DataOra → `occurred_at`; Autore → `author`; Azione → `action`; TipoEntità → `entity_type`; IdEntità → `entity_id`; ValorePrecedente → `previous_value`; ValoreNuovo → `new_value` (max 1000)                                                                                                                                                      |
 
-Le altre entità (Utente, Ruolo, Soglia, Anomalia, A.I., ecc.) non hanno ancora
+Le altre entità (Utente, Ruolo, Anomalia, A.I., ecc.) non hanno ancora
 una tabella nel backend.
 
 Un dispositivo appartiene al massimo a un edificio e a un gruppo; entrambe le
@@ -235,6 +236,16 @@ la storia resta anche se un elemento viene modificato.
 `mac_address` contiene il MAC in forma canonica (`AA:BB:CC:DD:EE:FF`), così il
 vincolo UNIQUE vale anche per lo stesso MAC scritto in un altro formato
 ([bug-report-01](bug-report-01.md)).
+
+`thresholds` è una tabella nuova: Hibernate (`ddl-auto=update`) la crea all'avvio senza toccare i
+dati esistenti. La grandezza è salvata come testo normalizzato e non come chiave esterna verso
+`quantities`, perché una soglia si può configurare prima che arrivi la prima misura di quella
+grandezza; l'abbinamento con le misure avviene per nome senza distinguere maiuscole e minuscole.
+`scope_id` non è una chiave esterna perché può riferirsi a due tabelle diverse (`buildings` o
+`sensor_simulators`): l'esistenza del bersaglio è controllata dal servizio in creazione e modifica.
+L'ambito `ALL` (tutti i dispositivi) risponde alla domanda 6 in attesa del cliente; più soglie
+possono valere insieme sulla stessa misura (per esempio una su tutti i dispositivi e una
+sull'edificio). Autore e azione della configurazione (AzioneEseguita) sono nella tabella `audit_log`.
 
 ## Evoluzione dello schema
 

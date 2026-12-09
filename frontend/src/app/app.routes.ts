@@ -5,6 +5,7 @@ import { Dashboard } from './dashboard/dashboard';
 import { Buildings } from './buildings/buildings';
 import { SourceStatusPage } from './source-status/source-status';
 import { Measurements } from './measurements/measurements';
+import { Thresholds } from './thresholds/thresholds';
 
 export const routes: Routes = [
   { path: '', component: homePage, title: 'Home' },
@@ -13,4 +14,5 @@ export const routes: Routes = [
   { path: 'edifici', component: Buildings, title: 'Edifici e gruppi' },
   { path: 'stato-sorgenti', component: SourceStatusPage, title: 'Stato delle sorgenti' },
   { path: 'misure', component: Measurements, title: 'Misure' },
+  { path: 'soglie', component: Thresholds, title: 'Soglie' },
 ];

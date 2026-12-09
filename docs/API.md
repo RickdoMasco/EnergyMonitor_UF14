@@ -353,6 +353,87 @@ storico resta intatto e consultabile. Ruolo previsto: Amministratore.
 | `404 Not Found`             | dispositivo inesistente | `{ "errore": "simulatore non trovato: 99" }`                                    |
 | `422 Unprocessable Content` | `functioning` mancante  | `{ "errore": "...", "campi": { "functioning": "functioning è obbligatorio" } }` |
 
+### `POST /api/thresholds`
+
+Crea una soglia su una grandezza. Ruolo previsto con l'RBAC: **Responsabile**. L'autore della
+modifica arriva dall'header facoltativo `X-Autore` (senza header: `anonimo`); dopo l'RBAC sarà
+preso dal token. Ogni creazione è registrata nell'audit (`entityType=soglia`, azione `creazione`).
+
+**Corpo della richiesta**
+
+```json
+{
+    "quantity": "power",
+    "scopeType": "BUILDING",
+    "scopeId": 3,
+    "minValue": null,
+    "maxValue": 5.0,
+    "active": true
+}
+```
+
+| Campo       | Obbligatorio | Regola                                                                                                      |
+| ----------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `quantity`  | sì           | max 100 caratteri; salvata in minuscolo e senza spazi ai lati (`" Power "` → `"power"`)                     |
+| `scopeType` | sì           | `ALL` (tutti i dispositivi), `BUILDING` (edificio), `DEVICE` (dispositivo)                                  |
+| `scopeId`   | dipende      | id dell'edificio (`BUILDING`) o del dispositivo (`DEVICE`), obbligatorio; deve essere **assente** con `ALL` |
+| `minValue`  | almeno uno   | numero finito; se presenti entrambi, `minValue < maxValue`                                                  |
+| `maxValue`  | almeno uno   | numero finito                                                                                               |
+| `active`    | no           | assente o `null` = `true`                                                                                   |
+
+Una misura **supera** la soglia se il valore è strettamente minore di `minValue` o strettamente
+maggiore di `maxValue`; un valore uguale al limite non è un superamento
+([domande-cliente.md](./domande-cliente.md), domanda 6).
+
+**Risposte**
+
+| Status                       | Quando                                                               | Corpo (esempio)                                                                                                                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `201 Created`                | soglia creata                                                        | `{ "id": 1, "quantity": "power", "scopeType": "BUILDING", "scopeId": 3, "minValue": null, "maxValue": 5.0, "active": true, "createdAt": "2026-12-03T09:00:00Z", "updatedAt": "2026-12-03T09:00:00Z" }` |
+| `400 Bad Request`            | limiti o ambito incoerenti, `scopeType` sconosciuto, JSON non valido | `{ "errore": "minValue deve essere minore di maxValue" }`                                                                                                                                              |
+| `422 Unprocessable Content`  | `quantity` o `scopeType` mancanti/troppo lunghi                      | `{ "errore": "richiesta non valida: ...", "campi": { "quantity": "quantity è obbligatorio" } }`                                                                                                        |
+| `422 Unprocessable Content`  | `scopeId` di un edificio o dispositivo inesistente                   | `{ "errore": "edificio non trovato: 99" }`                                                                                                                                                             |
+| `415 Unsupported Media Type` | il Content-Type non è JSON                                           | `{ "errore": "Content-Type deve essere application/json" }`                                                                                                                                            |
+
+Messaggi `400` possibili: `indicare almeno uno tra minValue e maxValue`,
+`minValue deve essere un numero finito`, `maxValue deve essere un numero finito`,
+`minValue deve essere minore di maxValue`, `scopeId è obbligatorio per l'ambito BUILDING`
+(o `DEVICE`), `scopeId non va indicato per l'ambito ALL`.
+
+### `PUT /api/thresholds/{id}`
+
+Modifica una soglia: stesso corpo e stesse regole di `POST`. Ruolo previsto: **Responsabile**.
+Non esiste `DELETE`: una soglia si disattiva con `"active": false` e resta nello storico.
+Ogni modifica è registrata nell'audit (azione `modifica`) con valore prima e dopo, per esempio
+`grandezza=power, ambito=BUILDING 3, min=null, max=5.0, attiva=true`.
+
+| Status                      | Quando                                 | Corpo (esempio)                                            |
+| --------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| `200 OK`                    | soglia aggiornata                      | come `201` di `POST`, con `updatedAt` aggiornato           |
+| `400 Bad Request`           | come `POST`                            | `{ "errore": "scopeId non va indicato per l'ambito ALL" }` |
+| `404 Not Found`             | `id` inesistente                       | `{ "errore": "soglia non trovata: 99" }`                   |
+| `422 Unprocessable Content` | campi mancanti o `scopeId` inesistente | `{ "errore": "dispositivo non trovato: 99" }`              |
+
+### `GET /api/thresholds`
+
+Elenca le soglie ordinate per `id`. Parametro facoltativo `active` (`true`/`false`) per vedere
+solo le soglie attive o disattivate. Ruolo previsto: **Operatore energetico** (consultazione).
+
+| Status   | Quando                           | Corpo (esempio)                                                                                                                   |
+| -------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `200 OK` | elenco disponibile (anche vuoto) | `[{ "id": 1, "quantity": "power", "scopeType": "ALL", "scopeId": null, "minValue": 1.0, "maxValue": 8.0, "active": false, ... }]` |
+
+### `GET /api/thresholds/{id}`
+
+Restituisce una soglia. Ruolo previsto: **Operatore energetico**.
+
+| Status          | Quando           | Corpo (esempio)                          |
+| --------------- | ---------------- | ---------------------------------------- |
+| `200 OK`        | soglia trovata   | come `201` di `POST`                     |
+| `404 Not Found` | `id` inesistente | `{ "errore": "soglia non trovata: 99" }` |
+
+Lo storico delle modifiche si consulta con `GET /api/audit?entityType=soglia`.
+
 ### `GET /api/audit`
 
 Registro delle modifiche alle configurazioni, dalla più recente. Filtro
@@ -401,6 +482,13 @@ Ogni modifica è scritta anche nel log del backend
 > ultimi valori, errori `400`/`422`) e
 > [MeasurementQueryServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/MeasurementQueryServiceTests.java)
 > (validazioni).
+>
+> `/api/thresholds` →
+> [ThresholdApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/ThresholdApiTests.java)
+> e [ThresholdServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/ThresholdServiceTests.java):
+> creazione, lettura, modifica e disattivazione, limiti e ambito non validi (`400`), campi
+> mancanti e riferimenti inesistenti (`422`), soglia inesistente (`404`), audit con autore e
+> valori prima/dopo, semantica del superamento e soglie applicabili a una misura.
 >
 > Filtro di mascheramento →
 > [SensitiveDataMaskingConverterTests.java](../backend/src/test/java/it/energymonitor/backend/logging/SensitiveDataMaskingConverterTests.java).

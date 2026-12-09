@@ -276,6 +276,36 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
   misure più recenti, un valore per coppia, 400/422) è coperto da test che passano sul
   database reale; l'architettura a strati resta invariata e non ci sono dipendenze nuove.
 
+### Caso 7 — Soglie configurabili per grandezza e ambito con audit
+
+- **Dove**: `backend/.../persistence/entity/ThresholdEntity.java`, `domain/ThresholdScope.java`,
+  `domain/Threshold.java`, `api/ThresholdRequests.java`, `api/ThresholdController.java`,
+  `service/ThresholdService.java`, `persistence/repository/ThresholdRepository.java`, test
+  `ThresholdServiceTests` e `ThresholdApiTests`, pagina `frontend/src/app/thresholds/`.
+
+- **Chiesto**: "Implementa la configurazione di soglie per grandezza con ambito tutti i
+  dispositivi, edificio o dispositivo, con validazione lato server dei limiti, audit di creazione e
+  modifica con valori prima/dopo, un metodo che trovi le soglie applicabili a una misura per il
+  pacchetto anomalie e una pagina Angular per gestirle."
+
+- **Ottenuto**: tabella `thresholds` e API `POST`/`PUT`/`GET /api/thresholds` senza `DELETE`
+  (si disattiva), validazioni con messaggi in italiano, audit tramite `AuditService`,
+  `findApplicable` e `isViolated` con semantica del superamento documentata nel javadoc, pagina
+  `/soglie` con creazione, modifica rapida dei limiti e attiva/disattiva.
+
+- **Verificato**: `./gradlew check` con 14 unit test nuovi (validazioni, audit, semantica del
+  superamento con valore uguale al limite, soglie applicabili con dispositivo senza edificio) e 5
+  test di integrazione su PostgreSQL (400/404/422, audit con autore dall'header); `npx ng test
+--watch=false` con 6 test nuovi della pagina, tra cui quello che verifica che il messaggio
+  d'errore del backend venga mostrato.
+
+- **Esito**: tenuto. Decisa dal team la semantica "uguale al limite = non violata" e l'ambito
+  `ALL`, in attesa del cliente (domanda 6).
+
+- **Perché**: i test coprono ogni regola richiesta; la scelta sui limiti è isolata in
+  `ThresholdService.isViolated`, quindi cambiarla dopo la risposta del cliente tocca un solo metodo
+  e i suoi test.
+
 ## Log dei test generati
 
 | Test                                              | Tipo          | Verificato come                                                                                        | Esito  | Perché                                                       |
