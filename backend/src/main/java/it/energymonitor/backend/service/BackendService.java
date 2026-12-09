@@ -58,6 +58,9 @@ public class BackendService {
 		Long simulatorId = request.simulatorId();
 		SensorSimulatorEntity simulator = simulatorRepository.findById(simulatorId)
 				.orElseThrow(() -> new UnknownDeviceException(simulatorId));
+		if (!simulator.isFunctioning()) {
+			throw new InvalidMeasurementException(simulatorId, "dispositivo disattivato");
+		}
 
 		String quantityName = requiredText(request.quantity(), "quantity", simulatorId);
 		String unit = requiredText(request.unit(), "unit", simulatorId);
@@ -122,14 +125,7 @@ public class BackendService {
 	}
 
 	private SensorSimulator toSimulator(SensorSimulatorEntity entity) {
-		return new SensorSimulator(
-				entity.getId(),
-				entity.getIpAddress(),
-				entity.getMacAddress(),
-				entity.isFunctioning(),
-				entity.getLastContactAt(),
-				entity.getLastOutcome(),
-				entity.getLastOutcomeReason());
+		return SimulatorMapper.toSimulator(entity);
 	}
 
 	private Measurement toMeasurement(MeasurementEntity entity) {

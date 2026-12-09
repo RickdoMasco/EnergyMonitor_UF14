@@ -1,0 +1,183 @@
+<main class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Anagrafica</p>
+      <h1>Edifici e gruppi</h1>
+      <p class="subtitle">Registra edifici e gruppi e assegna i dispositivi.</p>
+    </div>
+    <a class="back-link" routerLink="/">← Home</a>
+  </header>
+
+  @if (error()) {
+    <p class="message error">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="message success">{{ success() }}</p>
+  }
+
+  <section class="card">
+    <h2>Chi sta modificando</h2>
+    <div class="form-row">
+      <label>
+        Autore (registrato nell'audit)
+        <input [(ngModel)]="author" (change)="saveAuthor()" placeholder="es. mario.rossi" />
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Edifici</h2>
+    <form class="form-row" (ngSubmit)="createBuilding()">
+      <label>
+        Nome
+        <input name="buildingName" [(ngModel)]="newBuildingName" required />
+      </label>
+      <label>
+        Indirizzo
+        <input name="buildingAddress" [(ngModel)]="newBuildingAddress" />
+      </label>
+      <button type="submit" [disabled]="!newBuildingName.trim()">Aggiungi edificio</button>
+    </form>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nome</th>
+            <th>Indirizzo</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (building of buildings(); track building.id) {
+            <tr>
+              <td class="mono">{{ building.id }}</td>
+              <td>{{ building.name }}</td>
+              <td>{{ building.address ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="empty">Nessun edificio registrato</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Gruppi di dispositivi</h2>
+    <form class="form-row" (ngSubmit)="createGroup()">
+      <label>
+        Nome
+        <input name="groupName" [(ngModel)]="newGroupName" required />
+      </label>
+      <button type="submit" [disabled]="!newGroupName.trim()">Aggiungi gruppo</button>
+    </form>
+    <p>
+      @for (group of groups(); track group.id) {
+        <span class="badge ok">{{ group.name }}</span
+        >&nbsp;
+      } @empty {
+        <span class="empty">Nessun gruppo registrato</span>
+      }
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Dispositivi</h2>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>IP</th>
+            <th>Edificio</th>
+            <th>Gruppo</th>
+            <th>Stato</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of devices(); track row.sensor.id) {
+            <tr>
+              <td class="mono">{{ row.sensor.id }}</td>
+              <td class="mono">{{ row.sensor.ipAddress }}</td>
+              <td>
+                <select
+                  [(ngModel)]="row.buildingId"
+                  [attr.aria-label]="'Edificio ' + row.sensor.id"
+                >
+                  <option [ngValue]="null">—</option>
+                  @for (building of buildings(); track building.id) {
+                    <option [ngValue]="building.id">{{ building.name }}</option>
+                  }
+                </select>
+              </td>
+              <td>
+                <select [(ngModel)]="row.groupId" [attr.aria-label]="'Gruppo ' + row.sensor.id">
+                  <option [ngValue]="null">—</option>
+                  @for (group of groups(); track group.id) {
+                    <option [ngValue]="group.id">{{ group.name }}</option>
+                  }
+                </select>
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.ok]="row.sensor.functioning"
+                  [class.ko]="!row.sensor.functioning"
+                >
+                  {{ row.sensor.functioning ? 'attivo' : 'disattivato' }}
+                </span>
+              </td>
+              <td>
+                <button type="button" (click)="saveAssignment(row)">Salva</button>
+                <button type="button" class="secondary" (click)="toggleFunctioning(row)">
+                  {{ row.sensor.functioning ? 'Disattiva' : 'Attiva' }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty">Nessun dispositivo registrato</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Ultime modifiche (audit)</h2>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Quando</th>
+            <th>Autore</th>
+            <th>Azione</th>
+            <th>Elemento</th>
+            <th>Prima</th>
+            <th>Dopo</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of audit(); track entry.id) {
+            <tr>
+              <td>{{ entry.occurredAt | date: 'short' }}</td>
+              <td>{{ entry.author }}</td>
+              <td>{{ entry.action }}</td>
+              <td>{{ entry.entityType }} {{ entry.entityId }}</td>
+              <td class="mono">{{ entry.previousValue ?? '—' }}</td>
+              <td class="mono">{{ entry.newValue ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty">Nessuna modifica registrata</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>

@@ -9,5 +9,7 @@ public record SensorSimulator(
 		boolean functioning,
 		Instant lastContactAt,
 		IngestionOutcome lastOutcome,
-		String lastOutcomeReason) {
+		String lastOutcomeReason,
+		Long buildingId,
+		Long groupId) {
 }

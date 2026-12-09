@@ -6,6 +6,7 @@ import it.energymonitor.backend.service.DuplicateResourceException;
 import it.energymonitor.backend.service.InvalidMeasurementException;
 import it.energymonitor.backend.service.ResourceNotFoundException;
 import it.energymonitor.backend.service.UnknownDeviceException;
+import it.energymonitor.backend.service.UnknownReferenceException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -93,6 +94,12 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(UnknownDeviceException.class)
 	public ResponseEntity<ApiError> handleUnknownDevice(
 			UnknownDeviceException exception, HttpServletRequest request) {
+		return reject(request, HttpStatus.UNPROCESSABLE_CONTENT, null, exception.getMessage());
+	}
+
+	@ExceptionHandler(UnknownReferenceException.class)
+	public ResponseEntity<ApiError> handleUnknownReference(
+			UnknownReferenceException exception, HttpServletRequest request) {
 		return reject(request, HttpStatus.UNPROCESSABLE_CONTENT, null, exception.getMessage());
 	}
 

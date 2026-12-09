@@ -146,6 +146,38 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
 - **Perché**: i test specifici verificano i comportamenti richiesti dalla
   feature e passano senza modifiche al codice della dashboard.
 
+### Caso 3 — Edifici, gruppi di dispositivi e audit delle configurazioni
+
+- **Dove**: `backend/.../api/BuildingController.java`, `AuditController.java`,
+  `service/BuildingService.java`, `service/AuditService.java`, nuove entità
+  `BuildingEntity`, `DeviceGroupEntity`, `AuditLogEntity`; pagina Angular
+  `frontend/src/app/buildings/`.
+
+- **Chiesto**: all'assistente AI (Claude) di implementare la registrazione di
+  edifici e gruppi, l'associazione dei dispositivi e la disattivazione senza
+  perdere lo storico, con il tracciamento delle modifiche chiesto dal cliente
+  (sezione 7), senza cambiare l'architettura a strati e senza toccare i file
+  del branch RBAC.
+
+- **Ottenuto**: controller e service nuovi invece di estendere
+  `BackendController`/`BackendService`; audit in una tabella `audit_log` con
+  autore preso dall'header `X-Autore` in attesa dell'RBAC; disattivazione
+  basata sulla colonna esistente `functioning`.
+
+- **Verificato**: `gradlew check` verde (unit `BuildingServiceTests`,
+  `AuditServiceTests`; integrazione `BuildingApiTests` su PostgreSQL), test
+  frontend `buildings.spec.ts`. Durante la verifica i test di integrazione
+  andavano in timeout all'avvio del secondo container PostgreSQL: corretto
+  rendendo il container condiviso tra le classi di test
+  (`PostgresTestcontainerConfiguration`).
+
+- **Esito**: tenuto, con una correzione: la prima versione dei test di
+  integrazione avviava un container per ogni configurazione di contesto.
+
+- **Perché**: copre la registrazione di edifici (sezione 5), il gruppo di
+  dispositivi della dashboard e l'audit delle configurazioni (sezione 7); l'autore
+  vero arriverà con l'RBAC.
+
 ## Log dei test generati
 
 | Test                                              | Tipo          | Verificato come                                                                                        | Esito  | Perché                                                       |
