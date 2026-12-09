@@ -68,4 +68,12 @@ audit e hash delle password sono nel lavoro RBAC.
   altra sorgente; l'invio delle misure resta pubblico (criticità già nota: autenticazione della
   sorgente da definire).
 
+- **Stato delle sorgenti** (`GET /api/sources/status`):
+    - Nuovo endpoint in sola lettura `GET /api/sources/status`: nessun input dal client (nessun
+      parametro, nessun corpo), quindi nessuna validazione nuova.
+    - Espone IP e MAC dei dispositivi, come già `GET /api/simulators`: con l'RBAC va limitato ad
+      Amministratore e Responsabile (fino ad allora rientra nella criticità C1, autenticazione assente).
+    - Nessuna modifica ai dati, quindi nessuna voce di audit.
+    - `/actuator/health` resta invariato e senza dettagli: lo stato per sorgente non passa da Actuator.
+
 La review incrociata di un altro team è ancora da fare.

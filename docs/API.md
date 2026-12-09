@@ -85,9 +85,13 @@ Lo stato si aggiorna solo per i dispositivi registrati: un invio con
 `simulatorId` inesistente, o con un JSON non leggibile da cui non si ricava la
 sorgente, compare solo nei log.
 
-Il campo `functioning` non fa parte dello stato operativo: vale `true` alla
-registrazione e oggi non viene aggiornato dagli invii. Per sapere se una
-sorgente sta inviando dati validi si usano `lastContactAt` e `lastOutcome`.
+Il campo `functioning` indica se il dispositivo è attivo: `false` dopo una
+disattivazione ([`PUT /api/simulators/{id}/functioning`](#put-apisimulatorsidfunctioning)),
+non per effetto degli invii. Per sapere se una sorgente sta inviando dati
+validi si usano `lastContactAt` e `lastOutcome`.
+
+Lo stato di raggiungibilità calcolato (online, offline, mai visto, disattivato) è restituito da
+[`GET /api/sources/status`](#get-apisourcesstatus).
 
 ## Stato della piattaforma
 
@@ -103,6 +107,9 @@ e nessun altro endpoint di Actuator è esposto. Le due informazioni restano
 distinte: un dispositivo con `lastOutcome: REJECTED` non rende la piattaforma
 `DOWN`, e una piattaforma `UP` non implica che tutte le sorgenti inviino dati
 validi.
+
+Per lo stato per singola sorgente si usa `GET /api/sources/status`: con la piattaforma `UP` una
+sorgente può essere `OFFLINE`; con la piattaforma giù l'endpoint non risponde affatto.
 
 ## Persistenza e schema
 
@@ -159,6 +166,44 @@ Elenca i dispositivi registrati. La route proposta per la v1 è
 assegnato, vedi [`PUT /api/simulators/{id}/assignment`](#put-apisimulatorsidassignment)).
 I campi `lastContactAt`, `lastOutcome` e `lastOutcomeReason` sono descritti in
 [Esiti di acquisizione e stato delle sorgenti](#esiti-di-acquisizione-e-stato-delle-sorgenti).
+
+### `GET /api/sources/status`
+
+Restituisce lo stato di raggiungibilità di ogni sorgente (dispositivo registrato), calcolato
+dall'ultimo contatto. Serve a distinguere un dispositivo non raggiungibile da un problema generale
+della piattaforma: lo stato della piattaforma resta su `GET /actuator/health`. Se questo endpoint
+risponde, il backend e il database sono attivi.
+
+Ruolo previsto con l'RBAC: **Amministratore** o **Responsabile**.
+
+**Parametri**: nessuno. **Corpo**: nessuno.
+
+Lo stato di ogni sorgente segue queste regole, nell'ordine:
+
+| Stato        | Quando                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `DISABLED`   | il dispositivo è disattivato (`functioning=false`): l'assenza di dati è attesa            |
+| `NEVER_SEEN` | il dispositivo non ha mai contattato il backend (`lastContactAt` è `null`)                |
+| `OFFLINE`    | l'ultimo contatto è più vecchio di `SOURCE_OFFLINE_AFTER_SECONDS` (default 300 secondi)   |
+| `ONLINE`     | l'ultimo contatto è entro la soglia (un contatto esattamente alla soglia è ancora online) |
+
+Un dispositivo che invia misure **rifiutate** ma recenti è raggiungibile, quindi `ONLINE`: il motivo
+del rifiuto resta in `lastOutcome` e `lastOutcomeReason`.
+
+**Risposte**
+
+| Status                          | Quando                                                                                                             | Corpo (esempio)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `200 OK`                        | riepilogo disponibile (anche con elenco vuoto)                                                                     | `{ "checkedAt": "2026-12-03T10:00:00Z", "offlineAfterSeconds": 300, "online": 1, "offline": 0, "neverSeen": 1, "disabled": 0, "sources": [{ "simulatorId": 1, "ipAddress": "192.168.1.10", "macAddress": "AA:BB:CC:DD:EE:FF", "buildingId": 1, "groupId": null, "status": "ONLINE", "lastContactAt": "2026-12-03T09:59:50Z", "lastOutcome": "REJECTED", "lastOutcomeReason": "quantity è obbligatorio", "secondsSinceLastContact": 10 }, { "simulatorId": 2, "ipAddress": "192.168.1.11", "macAddress": "AA:BB:CC:DD:EE:01", "buildingId": null, "groupId": null, "status": "NEVER_SEEN", "lastContactAt": null, "lastOutcome": null, "lastOutcomeReason": null, "secondsSinceLastContact": null }] }` |
+| `500`, `503` o nessuna risposta | backend o database non disponibili (database giù: `500` con `errore interno del server`; `503` da Ingress o probe) | problema della **piattaforma**, non delle sorgenti: verificare `GET /actuator/health`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+| Campo                     | Significato                                                               |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `checkedAt`               | istante (UTC) in cui è stato calcolato lo stato                           |
+| `offlineAfterSeconds`     | soglia in secondi oltre la quale una sorgente è offline                   |
+| `online` … `disabled`     | numero di sorgenti per stato                                              |
+| `sources`                 | stato di ogni sorgente, ordinate per `simulatorId`                        |
+| `secondsSinceLastContact` | secondi trascorsi dall'ultimo contatto a `checkedAt`; `null` se mai visto |
 
 ### `POST /api/measurements`
 
@@ -293,6 +338,10 @@ Ogni modifica è scritta anche nel log del backend
 > Edifici, gruppi, assegnazione, disattivazione e audit →
 > [BuildingApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/BuildingApiTests.java)
 > e [BuildingServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/BuildingServiceTests.java).
+>
+> Stato delle sorgenti →
+> [SourceStatusApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/SourceStatusApiTests.java)
+> e [SourceStatusServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/SourceStatusServiceTests.java).
 >
 > Filtro di mascheramento →
 > [SensitiveDataMaskingConverterTests.java](../backend/src/test/java/it/energymonitor/backend/logging/SensitiveDataMaskingConverterTests.java).

@@ -211,6 +211,34 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
   quindi i test sono deterministici; la separazione tra funzioni pure e chiamate HTTP rende il
   codice leggibile e verificabile senza backend.
 
+### Caso 5 — Stato online/offline delle sorgenti separato dalla piattaforma
+
+- **Dove**: `backend/.../service/SourceStatusService.java`, `api/SourceStatusController.java`,
+  `domain/SourceStatus.java`, `domain/SourceState.java`, `domain/SourcesStatusReport.java`,
+  `config/ClockConfiguration.java`, `frontend/src/app/source-status/`.
+
+- **Chiesto**: "Aggiungi lo stato per singola sorgente (online, offline, mai visto, disattivato)
+  calcolato dall'ultimo contatto con una soglia configurabile, separato da `/actuator/health`, con
+  una pagina che si aggiorna da sola."
+
+- **Ottenuto**: un servizio che calcola lo stato con regole in ordine fisso (disattivato, mai visto,
+  oltre soglia, online), un endpoint `GET /api/sources/status` con riepilogo e conteggi, un bean
+  `Clock` per rendere i test ripetibili e la pagina Angular `/stato-sorgenti` con aggiornamento ogni
+  30 secondi.
+
+- **Verificato**: unit test con orologio fisso sulle quattro regole, sul confine esatto della soglia
+  (300 s → online, 300,001 s → offline) e sul caso "misura rifiutata ma recente = online"; test di
+  integrazione con PostgreSQL (Testcontainers) per online, mai visto e disattivato; spec Vitest della
+  pagina con timer finti per verificare che il timer si fermi alla chiusura. `./gradlew check` e
+  `npx ng test` verdi.
+
+- **Esito**: corretto e tenuto.
+
+- **Perché**: abbiamo controllato in particolare due scelte: il confronto con la soglia fatto con
+  `Duration` (non con i secondi troncati, che avrebbero considerato online un contatto a 300,9 s) e il
+  fatto che un rifiuto non renda la sorgente offline, come chiede la distinzione tra errore del dato
+  e dispositivo non raggiungibile.
+
 ## Log dei test generati
 
 | Test                                              | Tipo          | Verificato come                                                                                        | Esito  | Perché                                                       |
