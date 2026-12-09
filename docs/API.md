@@ -155,6 +155,8 @@ Elenca i dispositivi registrati. La route proposta per la v1 è
 | -------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `200 OK` | elenco disponibile (anche vuoto) | `[{ "id": 1, "ipAddress": "192.168.1.10", "macAddress": "AA:BB:CC:DD:EE:FF", "functioning": true, "lastContactAt": "2026-10-14T09:00:01Z", "lastOutcome": "REJECTED", "lastOutcomeReason": "quantity è obbligatorio" }]` |
 
+`buildingId` e `groupId` indicano edificio e gruppo assegnati (`null` se non
+assegnato, vedi [`PUT /api/simulators/{id}/assignment`](#put-apisimulatorsidassignment)).
 I campi `lastContactAt`, `lastOutcome` e `lastOutcomeReason` sono descritti in
 [Esiti di acquisizione e stato delle sorgenti](#esiti-di-acquisizione-e-stato-delle-sorgenti).
 
@@ -181,28 +183,122 @@ chiama `deviceId`.
 
 **Risposte**
 
-| Status                       | Quando                                                                         | Corpo (esempio)                                                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `201 Created`                | misura valida registrata                                                       | `{ "id": 1, "simulatorId": 1, "quantity": "temperatura", "value": 21.5, "unit": "°C", "measuredAt": "2026-10-14T09:00:00Z" }` |
-| `400 Bad Request`            | campo obbligatorio mancante, troppo lungo, valore non finito o JSON non valido | `{ "errore": "quantity è obbligatorio" }`                                                                                     |
-| `422 Unprocessable Content`  | richiesta corretta ma riferita a un dispositivo non registrato                 | `{ "errore": "simulatore non trovato: 99" }`                                                                                  |
-| `415 Unsupported Media Type` | il Content-Type non è JSON                                                     | `{ "errore": "Content-Type deve essere application/json" }`                                                                   |
+| Status                       | Quando                                                                                                  | Corpo (esempio)                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `201 Created`                | misura valida registrata                                                                                | `{ "id": 1, "simulatorId": 1, "quantity": "temperatura", "value": 21.5, "unit": "°C", "measuredAt": "2026-10-14T09:00:00Z" }` |
+| `400 Bad Request`            | campo obbligatorio mancante, troppo lungo, valore non finito, JSON non valido o dispositivo disattivato | `{ "errore": "quantity è obbligatorio" }`                                                                                     |
+| `422 Unprocessable Content`  | richiesta corretta ma riferita a un dispositivo non registrato                                          | `{ "errore": "simulatore non trovato: 99" }`                                                                                  |
+| `415 Unsupported Media Type` | il Content-Type non è JSON                                                                              | `{ "errore": "Content-Type deve essere application/json" }`                                                                   |
+
+### Autore delle modifiche: header `X-Autore`
+
+Le richieste che modificano una configurazione (edifici, gruppi, assegnazione
+e attivazione dei dispositivi, soglie) accettano l'header facoltativo
+`X-Autore` con il nome di chi fa la modifica. Il valore finisce nel registro
+delle modifiche ([`GET /api/audit`](#get-apiaudit)); se manca, l'autore è
+`anonimo`. È una soluzione temporanea: con l'autenticazione (RBAC) l'autore
+sarà preso dal token dell'utente e l'header non servirà più.
+
+### `POST /api/buildings`
+
+Registra un edificio. Ruolo previsto con l'RBAC: Amministratore.
+
+```json
+{ "name": "Sede nord", "address": "Via Roma 1, Trento" }
+```
+
+`name` è obbligatorio (massimo 100 caratteri) e univoco senza distinzione tra
+maiuscole e minuscole; `address` è facoltativo (massimo 200 caratteri).
+
+| Status                      | Quando                       | Corpo (esempio)                                                         |
+| --------------------------- | ---------------------------- | ----------------------------------------------------------------------- |
+| `201 Created`               | edificio registrato          | `{ "id": 1, "name": "Sede nord", "address": "Via Roma 1, Trento" }`     |
+| `409 Conflict`              | nome già usato               | `{ "errore": "edificio già registrato con nome: Sede nord" }`           |
+| `422 Unprocessable Content` | nome mancante o troppo lungo | `{ "errore": "richiesta non valida: ...", "campi": { "name": "..." } }` |
+
+### `GET /api/buildings`
+
+Elenca gli edifici in ordine alfabetico: `200 OK` con
+`[{ "id": 1, "name": "Sede nord", "address": "Via Roma 1, Trento" }]`.
+
+### `POST /api/groups` e `GET /api/groups`
+
+Registra ed elenca i **gruppi di dispositivi** (per esempio
+"Climatizzazione"), indipendenti dall'edificio: la dashboard può riassumere
+per edificio o per gruppo. Corpo `{ "name": "Climatizzazione" }`, stesse regole
+e stessi codici di `POST /api/buildings`. Ruolo previsto: Amministratore.
+
+### `PUT /api/simulators/{id}/assignment`
+
+Assegna un dispositivo a un edificio e/o a un gruppo. Un valore `null` toglie
+l'assegnazione. Ruolo previsto: Amministratore.
+
+```json
+{ "buildingId": 1, "groupId": 2 }
+```
+
+| Status                      | Quando                        | Corpo (esempio)                                      |
+| --------------------------- | ----------------------------- | ---------------------------------------------------- |
+| `200 OK`                    | assegnazione salvata          | dispositivo aggiornato, con `buildingId` e `groupId` |
+| `404 Not Found`             | dispositivo inesistente       | `{ "errore": "simulatore non trovato: 99" }`         |
+| `422 Unprocessable Content` | edificio o gruppo inesistente | `{ "errore": "edificio non trovato: 99" }`           |
+
+### `PUT /api/simulators/{id}/functioning`
+
+Attiva o disattiva un dispositivo con `{ "functioning": false }`. Un
+dispositivo **disattivato** non accetta nuove misure
+(`POST /api/measurements` → `400` con `dispositivo disattivato`), ma il suo
+storico resta intatto e consultabile. Ruolo previsto: Amministratore.
+
+| Status                      | Quando                  | Corpo (esempio)                                                                 |
+| --------------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `200 OK`                    | stato aggiornato        | dispositivo aggiornato con `functioning`                                        |
+| `404 Not Found`             | dispositivo inesistente | `{ "errore": "simulatore non trovato: 99" }`                                    |
+| `422 Unprocessable Content` | `functioning` mancante  | `{ "errore": "...", "campi": { "functioning": "functioning è obbligatorio" } }` |
+
+### `GET /api/audit`
+
+Registro delle modifiche alle configurazioni, dalla più recente. Filtro
+facoltativo `entityType` (`edificio`, `gruppo`, `dispositivo`, `soglia`).
+Ruolo previsto: Amministratore.
+
+```json
+[
+    {
+        "id": 7,
+        "occurredAt": "2026-12-03T10:15:00Z",
+        "author": "mario.rossi",
+        "action": "assegnazione",
+        "entityType": "dispositivo",
+        "entityId": 4,
+        "previousValue": "edificio=null, gruppo=null",
+        "newValue": "edificio=1, gruppo=2"
+    }
+]
+```
+
+Ogni modifica è scritta anche nel log del backend
+(`audit autore=... azione=... entita=... id=... prima=... dopo=...`).
 
 ## Test collegati
 
 > `POST /api/simulators`, `GET /api/simulators` e `POST /api/measurements` →
-> [MeasurementApiTests.java](../backend/src/test/java/it/energymonitor/backend/MeasurementApiTests.java):
+> [MeasurementApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/MeasurementApiTests.java):
 > acquisizione da più dispositivi, riuso della grandezza, dispositivo inesistente
 > (`422`), registrazione con IP/MAC mancanti o malformati (`422`) o già
 > registrati (`409`), richiesta non valida, campi troppo lunghi, JSON malformato, stato
 > dell'ultimo invio per ogni sorgente, log di esito senza corpo della richiesta e
 > mascheramento dei segreti in messaggi e stack trace.
 >
+> Edifici, gruppi, assegnazione, disattivazione e audit →
+> [BuildingApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/BuildingApiTests.java)
+> e [BuildingServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/BuildingServiceTests.java).
+>
 > Filtro di mascheramento →
 > [SensitiveDataMaskingConverterTests.java](../backend/src/test/java/it/energymonitor/backend/logging/SensitiveDataMaskingConverterTests.java).
 >
 > `GET /actuator/health` →
-> [PlatformHealthTests.java](../backend/src/test/java/it/energymonitor/backend/PlatformHealthTests.java):
+> [PlatformHealthTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/PlatformHealthTests.java):
 > stato `UP` senza dettagli sui componenti e nessun altro endpoint Actuator
 > esposto (`/actuator/env`, `/actuator/beans` → `404`).
 

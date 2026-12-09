@@ -207,20 +207,30 @@ Il modello qui descritto è concettuale: l'implementazione API v0.1 è più limi
 
 ---
 
-## Corrispondenza con le tabelle implementate (v0.1)
+## Corrispondenza con le tabelle implementate
 
-Il backend v0.1 implementa solo Dispositivo, Grandezza e Misurazione; le
-tabelle sono generate da Hibernate a partire dalle entità JPA in
+Il backend implementa Dispositivo, Grandezza, Misurazione, Edificio, Gruppo e
+il registro delle modifiche (audit); le tabelle sono generate da Hibernate a partire dalle entità JPA in
 `backend/src/main/java/it/energymonitor/backend/persistence/entity/`.
 
-| Entità logica | Tabella             | Entità JPA              | Colonne (attributo logico → colonna)                                                                                                                                                                                                                                              |
-| ------------- | ------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dispositivo   | `sensor_simulators` | `SensorSimulatorEntity` | deviceId → `id`; IndirizzoIP → `ip_address` (NOT NULL, UNIQUE); IndirizzoMAC → `mac_address` (NOT NULL, UNIQUE); Funzionante → `functioning`; UltimoContatto → `last_contact_at`; UltimoEsito → `last_outcome` (`ACCEPTED`/`REJECTED`); MotivoUltimoEsito → `last_outcome_reason` |
-| Grandezza     | `quantities`        | `QuantityEntity`        | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100 caratteri)                                                                                                                                                                                                                    |
-| Misurazione   | `measurements`      | `MeasurementEntity`     | ID → `id`; dispositivo → `simulator_id` (FK); grandezza → `quantity_id` (FK); Valore → `measurement_value`; UnitaDiMisura → `unit` (max 32 caratteri); DataMisura → `measured_at`                                                                                                 |
+| Entità logica         | Tabella             | Entità JPA              | Colonne (attributo logico → colonna)                                                                                                                                                                                                                                                                                                                         |
+| --------------------- | ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dispositivo           | `sensor_simulators` | `SensorSimulatorEntity` | deviceId → `id`; IndirizzoIP → `ip_address` (NOT NULL, UNIQUE); IndirizzoMAC → `mac_address` (NOT NULL, UNIQUE); Funzionante → `functioning`; UltimoContatto → `last_contact_at`; UltimoEsito → `last_outcome` (`ACCEPTED`/`REJECTED`); MotivoUltimoEsito → `last_outcome_reason`; edificio → `building_id` (FK nullable); gruppo → `group_id` (FK nullable) |
+| Grandezza             | `quantities`        | `QuantityEntity`        | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100 caratteri)                                                                                                                                                                                                                                                                                               |
+| Misurazione           | `measurements`      | `MeasurementEntity`     | ID → `id`; dispositivo → `simulator_id` (FK); grandezza → `quantity_id` (FK); Valore → `measurement_value`; UnitaDiMisura → `unit` (max 32 caratteri); DataMisura → `measured_at`                                                                                                                                                                            |
+| Edificio              | `buildings`         | `BuildingEntity`        | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100); Indirizzo → `address` (max 200)                                                                                                                                                                                                                                                                        |
+| Gruppo di dispositivi | `device_groups`     | `DeviceGroupEntity`     | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100)                                                                                                                                                                                                                                                                                                         |
+| Modifica (audit)      | `audit_log`         | `AuditLogEntity`        | ID → `id`; DataOra → `occurred_at`; Autore → `author`; Azione → `action`; TipoEntità → `entity_type`; IdEntità → `entity_id`; ValorePrecedente → `previous_value`; ValoreNuovo → `new_value` (max 1000)                                                                                                                                                      |
 
-Le altre entità (Utente, Ruolo, Edificio, Soglia, Anomalia, A.I., ecc.) non
-hanno ancora una tabella nel backend.
+Le altre entità (Utente, Ruolo, Soglia, Anomalia, A.I., ecc.) non hanno ancora
+una tabella nel backend.
+
+Un dispositivo appartiene al massimo a un edificio e a un gruppo; entrambe le
+chiavi sono facoltative, così un dispositivo può essere registrato prima di
+essere assegnato. La disattivazione usa la colonna esistente `functioning`
+(`false` = disattivato): le misure restano, ma il dispositivo non ne accetta
+di nuove. `audit_log` non ha chiavi esterne verso le entità tracciate, così
+la storia resta anche se un elemento viene modificato.
 
 `mac_address` contiene il MAC in forma canonica (`AA:BB:CC:DD:EE:FF`), così il
 vincolo UNIQUE vale anche per lo stesso MAC scritto in un altro formato
