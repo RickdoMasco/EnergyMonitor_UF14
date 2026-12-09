@@ -39,7 +39,7 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Objects;
 
-import org.hibernate.engine.jdbc.env.internal.LobCreationLogging_.logger;
+// import org.hibernate.engine.jdbc.env.internal.LobCreationLogging_.logger;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -96,10 +96,13 @@ public class BackendService {
 	 * Creazione di un nuovo utente e associazione con i ruoli che gli sono stati assegnati dal client.
 	 * @param request -- l'oggetto che arriva dal client e che segue la struttura di BackendRequests.CreateUser
 	 * @return una lista di DTO di UserRole, ovvero tutte le righe (dove compare quell'utente) nella tabella UserRole, ovvero 
-	 * tutti i ruoli associati ad un utente. 
+	 * tutte le associazioni utente-ruolo
 	 */
 	@Transactional 
 	public List <UserRole> createUser (CreateUser request){ 
+		/**
+		 * Salvataggio dell'utente:
+		 */
 		String nome = request.nome();
 		String cognome = request.cognome();
 		String email = request.email();
@@ -107,21 +110,24 @@ public class BackendService {
 
 		UserEntity user = userRepo.save(new UserEntity(nome, cognome, email, passwordEncoder.encode(password)));
 
+		
+		
+		/**
+		 * Associazione del utente ai suoi ruoli:
+		 */
+		
 		/**
 		 * List contenente gli Id dei ruoli inviati dal client
 		 */
 		List<Long> requestRoleIds = request.roleIds();
-
-		//ListIterator<Long> i = requestRoleIds.listIterator();
 		
 	    /**
 		 * List che contiene tutte le RoleEntity che corrispondono (per id) ai ruoli associati a quell'utente dal client
 		 */
 		List <RoleEntity> userRoles = new ArrayList<RoleEntity>();
 
-
 		/**
-		 * List che contiene tutti i collegamente tra il collegamenti user e role, ovvero tutti record di UserRole
+		 * List che contiene tutti i collegamente tra il collegamenti user e role, ovvero tutti record di UserRole associati a quell'utente
 		 */
 		List <UserRole> userWithRoles = new ArrayList<UserRole>();
 
@@ -181,12 +187,11 @@ public class BackendService {
 			userRoles.add(userExistRoles.get(i).getRole().getName());
 		}
 		
-
 		//Generazione del token per quell'utente:
 		String token = JWT.CreateJWT(request.email(), userRoles);
 		
-		//Restituisco il token al client:
-		return new tokenResponse(token, "Bearer", userExist.getEmail(), userRole);
+		//Restituzione del token al client:
+		return new tokenResponse(token, "Bearer", userExist.getEmail(), userRoles);
 	}
 		
 

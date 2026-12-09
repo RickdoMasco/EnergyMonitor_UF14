@@ -50,7 +50,7 @@ public class BackendController {
 	 * @param accessToken
 	 * @param tokenType
 	*/
-	public record tokenResponse(String accessToken, String tokenType, String email, String role) {};
+	public record tokenResponse(String accessToken, String tokenType, String email, List<String> roles) {};
 
 
 	private final BackendService service;
@@ -81,7 +81,7 @@ public class BackendController {
 	@PostMapping("/user")
 	@ResponseStatus(HttpStatus.CREATED)
 	@RequireRole(RoleNames.ADMINISTRATOR)
-	public UserRole createUser (@Valid @RequestBody CreateUser request){		
+	public List<UserRole> createUser (@Valid @RequestBody CreateUser request){		
 		//L'oggetto request viene passato al service, il quale dopo aver fatto le sue operazioni interne, 
 		//restituisce il DTO, il quale viene restituito all'utente:
 		return service.createUser(request);

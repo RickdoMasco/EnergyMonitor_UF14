@@ -39,12 +39,12 @@ export class Login {
             next: (res: Ilogin) => {
                 this.messageService.add({
                     severity: 'success',
-                    summary: 'Login effettuato come: ' + res.role + '!',
+                    summary: 'Login effettuato come: ' + res.roles + '!',
                     detail:'ciao ' + res.email + '!',
                     life: 6000
                 });
 
-                this.authService.authenticate(res.role, res.accessToken, res.email)
+                this.authService.authenticate(res.roles, res.accessToken, res.email)
 
             },
             error: (err) => {

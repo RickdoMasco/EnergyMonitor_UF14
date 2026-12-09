@@ -56,7 +56,7 @@ public class JwtService {
 
 
     /**
-     * Funzione che controlla la validità del token quando viene inviato dal frontend (insieme al payload effettivo)
+     * Funzione che controlla la validità del token quando viene inviato dal client (insieme al payload effettivo)
      * @param token
      * @return
      */

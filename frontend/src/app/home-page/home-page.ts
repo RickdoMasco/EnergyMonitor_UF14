@@ -37,7 +37,7 @@ export class homePage {
      * Writable signal che contiente il valore del signal (relativo al ruolo) di authService; 
      * Utilizzato per gestire in modo dinamico i componenti della homepage
   */
-  userRole = this.authService.userRole;
+  userRole = this.authService.userRoles;
 
   visible = false;
   submitting = false;
