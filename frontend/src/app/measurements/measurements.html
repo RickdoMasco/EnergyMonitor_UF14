@@ -1,0 +1,159 @@
+<main class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Consultazione</p>
+      <h1>Misure</h1>
+      <p class="subtitle">
+        Ultimi valori e storico dei consumi per edificio, gruppo, dispositivo e periodo.
+      </p>
+    </div>
+    <a class="back-link" routerLink="/">← Home</a>
+  </header>
+
+  @if (error()) {
+    <p class="message error">{{ error() }}</p>
+  }
+
+  <section class="card">
+    <h2>Filtri</h2>
+    <form class="form-row" (ngSubmit)="search()">
+      <label>
+        Dispositivo
+        <select name="simulatorId" [(ngModel)]="simulatorId">
+          <option [ngValue]="null">Tutti</option>
+          @for (simulator of simulators(); track simulator.id) {
+            <option [ngValue]="simulator.id">{{ simulatorLabel(simulator.id) }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Edificio
+        <select name="buildingId" [(ngModel)]="buildingId">
+          <option [ngValue]="null">Tutti</option>
+          @for (building of buildings(); track building.id) {
+            <option [ngValue]="building.id">{{ building.name }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Gruppo
+        <select name="groupId" [(ngModel)]="groupId">
+          <option [ngValue]="null">Tutti</option>
+          @for (group of groups(); track group.id) {
+            <option [ngValue]="group.id">{{ group.name }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Grandezza
+        <select name="quantity" [(ngModel)]="quantity">
+          <option [ngValue]="null">Tutte</option>
+          @for (item of quantities; track item.name) {
+            <option [ngValue]="item.name">{{ item.label }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Da
+        <input name="from" type="datetime-local" [(ngModel)]="from" />
+      </label>
+      <label>
+        A
+        <input name="to" type="datetime-local" [(ngModel)]="to" />
+      </label>
+      <button type="submit">Cerca</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Ultimi valori</h2>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Dispositivo</th>
+            <th>Grandezza</th>
+            <th>Valore</th>
+            <th>Rilevato il</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of latest(); track item.id) {
+            <tr>
+              <td class="mono">{{ simulatorLabel(item.simulatorId) }}</td>
+              <td>{{ item.quantity }}</td>
+              <td>
+                <strong>{{ item.value }}</strong> {{ item.unit }}
+              </td>
+              <td>{{ item.measuredAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty">Nessun valore disponibile</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Andamento</h2>
+    @if (!trendQuantity()) {
+      <p class="empty">Seleziona una grandezza e premi "Cerca" per vedere l'andamento.</p>
+    } @else if (trend().length) {
+      <p class="result-count">
+        {{ quantityLabel(trendQuantity()) }}: ultime {{ trend().length }} misure
+      </p>
+      <div class="trend-list">
+        @for (point of trend(); track point.id) {
+          <div class="trend-row">
+            <span
+              >{{ point.measuredAt | date: 'dd/MM HH:mm' }} ·
+              {{ simulatorLabel(point.simulatorId) }}</span
+            >
+            <div class="trend-track">
+              <div class="trend-value" [style.width]="trendWidth(point.value)"></div>
+            </div>
+            <strong>{{ point.value }} {{ point.unit }}</strong>
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="empty">Nessuna misura per la grandezza selezionata.</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Storico</h2>
+    @if (searched()) {
+      <p class="result-count">{{ history().length }} misure trovate</p>
+    }
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Data e ora</th>
+            <th>Dispositivo</th>
+            <th>Grandezza</th>
+            <th>Valore</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of history(); track item.id) {
+            <tr>
+              <td>{{ item.measuredAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+              <td class="mono">{{ simulatorLabel(item.simulatorId) }}</td>
+              <td>{{ item.quantity }}</td>
+              <td>{{ item.value }} {{ item.unit }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty">Nessuna misura per i filtri selezionati</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>

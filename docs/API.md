@@ -235,6 +235,58 @@ chiama `deviceId`.
 | `422 Unprocessable Content`  | richiesta corretta ma riferita a un dispositivo non registrato                                          | `{ "errore": "simulatore non trovato: 99" }`                                                                                  |
 | `415 Unsupported Media Type` | il Content-Type non è JSON                                                                              | `{ "errore": "Content-Type deve essere application/json" }`                                                                   |
 
+### `GET /api/measurements`
+
+Storico delle misure filtrato, per tabelle e grafici. Tutti i parametri sono facoltativi
+e si combinano in AND; senza parametri restituisce le misure più recenti di tutti i
+dispositivi (entro il limite). Ruolo previsto con l'RBAC: Operatore energetico.
+
+**Parametri (query string)**
+
+| Parametro     | Tipo              | Descrizione                                                                                     |
+| ------------- | ----------------- | ----------------------------------------------------------------------------------------------- |
+| `simulatorId` | intero            | solo le misure del dispositivo                                                                  |
+| `buildingId`  | intero            | solo i dispositivi assegnati all'edificio                                                       |
+| `groupId`     | intero            | solo i dispositivi assegnati al gruppo                                                          |
+| `quantity`    | testo             | nome della grandezza, senza distinzione maiuscole/minuscole (es. `power`, `energy_consumption`) |
+| `from`        | data/ora ISO 8601 | misure con `measuredAt` ≥ `from` (es. `2026-01-10T08:00:00Z`)                                   |
+| `to`          | data/ora ISO 8601 | misure con `measuredAt` ≤ `to`                                                                  |
+| `limit`       | intero 1..10000   | numero massimo di misure; default `1000`                                                        |
+
+Se le misure che rispettano i filtri sono più di `limit`, vengono restituite **le più
+recenti**. Il risultato è sempre ordinato per `measuredAt` **crescente** (a parità di
+istante, per `id`). Una grandezza sconosciuta restituisce una lista vuota.
+
+**Esempio**: `GET /api/measurements?buildingId=1&quantity=power&from=2026-01-10T00:00:00Z&limit=100`
+
+**Risposte**
+
+| Status                      | Quando                                                                | Corpo (esempio)                                                                                                                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `200 OK`                    | misure trovate (anche lista vuota)                                    | `[{ "id": 10, "simulatorId": 1, "quantity": "power", "value": 1.5, "unit": "kW", "measuredAt": "2026-01-10T09:00:00Z" }, { "id": 12, "simulatorId": 1, "quantity": "power", "value": 2.0, "unit": "kW", "measuredAt": "2026-01-10T10:00:00Z" }]` |
+| `400 Bad Request`           | `from` successivo a `to`                                              | `{ "errore": "from non può essere successivo a to" }`                                                                                                                                                                                            |
+| `400 Bad Request`           | `limit` fuori da 1..10000                                             | `{ "errore": "limit deve essere compreso tra 1 e 10000" }`                                                                                                                                                                                       |
+| `400 Bad Request`           | parametro di tipo sbagliato (es. `from=ieri`, `buildingId=abc`)       | `{ "errore": "richiesta non valida o incompleta" }`                                                                                                                                                                                              |
+| `422 Unprocessable Content` | `simulatorId`, `buildingId` o `groupId` non corrispondono a un record | `{ "errore": "edificio non trovato: 99" }`                                                                                                                                                                                                       |
+
+### `GET /api/measurements/latest`
+
+Ultimo valore per ogni coppia (dispositivo, grandezza), per la vista "valori più
+recenti". Filtri facoltativi `simulatorId`, `buildingId`, `groupId` (stesso significato
+dello storico). Risultato ordinato per dispositivo e poi per nome della grandezza. Se due
+misure della stessa coppia hanno lo stesso `measuredAt` massimo, resta quella registrata
+per ultima (`id` maggiore). Ruolo previsto con l'RBAC: Operatore energetico.
+
+**Esempio**: `GET /api/measurements/latest?groupId=2`
+
+**Risposte**
+
+| Status                      | Quando                                                                | Corpo (esempio)                                                                                                                                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200 OK`                    | valori trovati (anche lista vuota)                                    | `[{ "id": 12, "simulatorId": 1, "quantity": "power", "value": 2.0, "unit": "kW", "measuredAt": "2026-01-10T10:00:00Z" }, { "id": 11, "simulatorId": 1, "quantity": "temperature", "value": 20.5, "unit": "Cel", "measuredAt": "2026-01-10T09:00:00Z" }]` |
+| `400 Bad Request`           | parametro di tipo sbagliato                                           | `{ "errore": "richiesta non valida o incompleta" }`                                                                                                                                                                                                      |
+| `422 Unprocessable Content` | `simulatorId`, `buildingId` o `groupId` non corrispondono a un record | `{ "errore": "dispositivo non trovato: 99" }`                                                                                                                                                                                                            |
+
 ### Autore delle modifiche: header `X-Autore`
 
 Le richieste che modificano una configurazione (edifici, gruppi, assegnazione
@@ -342,6 +394,13 @@ Ogni modifica è scritta anche nel log del backend
 > Stato delle sorgenti →
 > [SourceStatusApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/SourceStatusApiTests.java)
 > e [SourceStatusServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/SourceStatusServiceTests.java).
+>
+> `GET /api/measurements` e `GET /api/measurements/latest` →
+> [MeasurementQueryApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/MeasurementQueryApiTests.java)
+> (filtri per dispositivo, edificio, gruppo, grandezza e periodo, ordine crescente, limite,
+> ultimi valori, errori `400`/`422`) e
+> [MeasurementQueryServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/MeasurementQueryServiceTests.java)
+> (validazioni).
 >
 > Filtro di mascheramento →
 > [SensitiveDataMaskingConverterTests.java](../backend/src/test/java/it/energymonitor/backend/logging/SensitiveDataMaskingConverterTests.java).

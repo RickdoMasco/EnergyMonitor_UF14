@@ -239,6 +239,43 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
   fatto che un rifiuto non renda la sorgente offline, come chiede la distinzione tra errore del dato
   e dispositivo non raggiungibile.
 
+### Caso 6 — Consultazione di ultimi valori e storico delle misure
+
+- **Dove**: `backend/.../api/MeasurementQueryController.java`,
+  `backend/.../service/MeasurementQueryService.java`,
+  `backend/.../persistence/repository/MeasurementRepository.java`,
+  `backend/.../persistence/entity/MeasurementEntity.java` (indice),
+  `frontend/src/app/measurements/`, `frontend/src/app/interfaces/measurement.interface.ts`.
+
+- **Chiesto**: all'assistente AI (Claude) di aggiungere due endpoint di sola lettura,
+  `GET /api/measurements` (storico con filtri per dispositivo, edificio, gruppo, grandezza,
+  periodo e limite) e `GET /api/measurements/latest` (ultimo valore per dispositivo e
+  grandezza), senza toccare `BackendController`, più una pagina `/misure` con filtri,
+  tabella, andamento a barre e ultimi valori, con test unitari e di integrazione.
+
+- **Ottenuto**: un controller e un service dedicati; la query degli ultimi valori in JPQL con
+  sottoquery sul `max(measuredAt)` per coppia e filtri facoltativi solo su parametri `Long`;
+  lo storico con `Specification` (un predicato solo per i filtri presenti), ordinato dal più
+  recente con limite e poi invertito in ordine crescente; un indice su
+  `(simulator_id, measured_at)`; la pagina Angular senza librerie di grafici.
+
+- **Verificato**: eseguito `./gradlew check` (unit `MeasurementQueryServiceTests`, 6 test;
+  integrazione `MeasurementQueryApiTests`, 8 test su PostgreSQL con Testcontainers, insieme
+  a tutti i test preesistenti) e `npx ng test --watch=false` (5 test nuovi in
+  `measurements.spec.ts`, tutti verdi). Controllato a mano che le misure di prova fossero
+  inviate fuori ordine, così che i test dell'ordine e degli ultimi valori non passino per caso.
+
+- **Esito**: tenuto, con una correzione: alla prima compilazione il test unitario non
+  compilava perché `findBy(any(), any())` era ambiguo (Spring Data JPA 4 ha anche la
+  variante con `PredicateSpecification`); risolto con `any(Specification.class)`. Scelta
+  indicata all'assistente fin dall'inizio: i filtri temporali dello storico stanno nelle
+  `Specification` e non in `(:from is null or ...)` JPQL, perché con PostgreSQL un parametro
+  temporale nullo dà errore di tipo.
+
+- **Perché**: il comportamento richiesto (filtri, ordine crescente, limite che tiene le
+  misure più recenti, un valore per coppia, 400/422) è coperto da test che passano sul
+  database reale; l'architettura a strati resta invariata e non ci sono dipendenze nuove.
+
 ## Log dei test generati
 
 | Test                                              | Tipo          | Verificato come                                                                                        | Esito  | Perché                                                       |

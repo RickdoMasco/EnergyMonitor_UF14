@@ -76,4 +76,20 @@ audit e hash delle password sono nel lavoro RBAC.
     - Nessuna modifica ai dati, quindi nessuna voce di audit.
     - `/actuator/health` resta invariato e senza dettagli: lo stato per sorgente non passa da Actuator.
 
+- **Consultazione delle misure** (`GET /api/measurements`, `GET /api/measurements/latest`):
+    - **Validazione input lato server** (checklist #3): i parametri di consultazione sono
+      tipizzati (`Long`, `Instant` ISO 8601, `Integer`); tipi errati → `400`; `from > to` e
+      `limit` fuori da 1..10000 → `400` con messaggio specifico; id inesistenti → `422`. Coperto da
+      `MeasurementQueryApiTests` e `MeasurementQueryServiceTests`.
+    - **Iniezione SQL**: i filtri sono passati come parametri della query JPQL o come predicati
+      `Specification` (Criteria API), mai concatenati in SQL.
+    - **Disponibilità**: `limit` ha un massimo di 10000 misure per richiesta, per evitare
+      risposte arbitrariamente grandi; l'indice `(simulator_id, measured_at)` evita scansioni
+      complete per le richieste per dispositivo.
+    - **Autorizzazione** (checklist #1–2): gli endpoint sono in sola lettura e oggi aperti come
+      gli altri; con l'RBAC vanno riservati all'Operatore energetico (e ruoli superiori), come
+      indicato nel javadoc di `MeasurementQueryController`.
+    - **Dati sensibili / audit**: nessun dato personale nelle risposte; le operazioni sono di
+      sola lettura, quindi non producono righe di audit.
+
 La review incrociata di un altro team è ancora da fare.

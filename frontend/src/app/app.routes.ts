@@ -4,6 +4,7 @@ import { activeSensors } from './view-active-sensors/view-active-sensors';
 import { Dashboard } from './dashboard/dashboard';
 import { Buildings } from './buildings/buildings';
 import { SourceStatusPage } from './source-status/source-status';
+import { Measurements } from './measurements/measurements';
 
 export const routes: Routes = [
   { path: '', component: homePage, title: 'Home' },
@@ -11,4 +12,5 @@ export const routes: Routes = [
   { path: 'dashboard', component: Dashboard, title: 'Dashboard' },
   { path: 'edifici', component: Buildings, title: 'Edifici e gruppi' },
   { path: 'stato-sorgenti', component: SourceStatusPage, title: 'Stato delle sorgenti' },
+  { path: 'misure', component: Measurements, title: 'Misure' },
 ];
