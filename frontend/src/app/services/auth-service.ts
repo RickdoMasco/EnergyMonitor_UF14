@@ -119,7 +119,7 @@ export class AuthService {
     }
 
     /**
-     * Controlla l'esistenza del ruolo dell'utente attualmente autenticato dentro il localstorage, e se è presente, 
+     * Controlla l'esistenza dei ruoli dell'utente attualmente autenticato dentro il localstorage, e se è presente, 
      * lo restituisce 
      */
     checkRole(){

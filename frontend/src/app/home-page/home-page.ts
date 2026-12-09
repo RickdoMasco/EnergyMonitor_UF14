@@ -38,6 +38,15 @@ export class homePage {
      * Utilizzato per gestire in modo dinamico i componenti della homepage
   */
   userRole = this.authService.userRoles;
+  
+  checkUserRole = this.authService.checkRole();
+
+  /**
+   * Writable signal per l'UI
+   */
+  userEmail = this.authService.userEmail;
+
+  
 
   visible = false;
   submitting = false;
@@ -76,10 +85,7 @@ export class homePage {
     });
   }
 
-  /**
-   * Writable signal per l'UI
-   */
-  userEmail = this.authService.userEmail;
+  
 
   private showValidationToast(): void {
     const details: string[] = [];
