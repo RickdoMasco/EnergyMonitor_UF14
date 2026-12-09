@@ -290,7 +290,8 @@ per ultima (`id` maggiore). Ruolo previsto con l'RBAC: Operatore energetico.
 ### Autore delle modifiche: header `X-Autore`
 
 Le richieste che modificano una configurazione (edifici, gruppi, assegnazione
-e attivazione dei dispositivi, soglie) accettano l'header facoltativo
+e attivazione dei dispositivi, soglie, presa visione delle anomalie)
+accettano l'header facoltativo
 `X-Autore` con il nome di chi fa la modifica. Il valore finisce nel registro
 delle modifiche ([`GET /api/audit`](#get-apiaudit)); se manca, l'autore è
 `anonimo`. È una soluzione temporanea: con l'autenticazione (RBAC) l'autore
@@ -434,10 +435,108 @@ Restituisce una soglia. Ruolo previsto: **Operatore energetico**.
 
 Lo storico delle modifiche si consulta con `GET /api/audit?entityType=soglia`.
 
+### Anomalie: generazione automatica
+
+Ogni misura **accettata** da `POST /api/measurements` viene confrontata, nella
+stessa transazione dell'acquisizione, con le soglie **attive** che valgono per
+lei (stessa grandezza; ambito `ALL`, oppure `DEVICE` del dispositivo, oppure
+`BUILDING` dell'edificio a cui il dispositivo è assegnato). Per ogni soglia
+violata nasce un'anomalia collegata alla misura e alla soglia: una misura può
+quindi generare più anomalie. Una soglia è violata se il valore è
+**strettamente** minore del minimo o **strettamente** maggiore del massimo; un
+valore uguale al limite non genera anomalie. La misura originale non viene mai
+modificata e la risposta di `POST /api/measurements` resta la stessa.
+
+Esempio: con la soglia
+`{ "quantity": "power", "scopeType": "ALL", "maxValue": 5 }` (id 7), la misura
+
+```json
+{
+    "simulatorId": 3,
+    "quantity": "power",
+    "value": 7.5,
+    "unit": "kW",
+    "measuredAt": "2026-12-03T08:01:00Z"
+}
+```
+
+viene salvata (`201`) e genera l'anomalia:
+
+```json
+{
+    "id": 12,
+    "measurementId": 40,
+    "simulatorId": 3,
+    "buildingId": 1,
+    "thresholdId": 7,
+    "quantity": "power",
+    "measuredValue": 7.5,
+    "unit": "kW",
+    "limitValue": 5.0,
+    "type": "ABOVE_MAX",
+    "occurredAt": "2026-12-03T08:01:00Z",
+    "createdAt": "2026-12-03T08:01:02Z",
+    "acknowledged": false,
+    "acknowledgedBy": null,
+    "acknowledgedAt": null
+}
+```
+
+`type` vale `ABOVE_MAX` (sopra il massimo) o `BELOW_MIN` (sotto il minimo);
+`limitValue` è il limite superato, copiato al momento della generazione (se la
+soglia viene modificata dopo, l'anomalia mostra ancora il limite originale).
+`occurredAt` è l'istante della misura, `createdAt` quello di generazione.
+`buildingId` è l'edificio a cui il dispositivo è assegnato al momento della
+consultazione (`null` se non assegnato). Il backend scrive nel log
+`anomalia generata id=... simulatorId=... grandezza=... valore=... limite=...`.
+
+### `GET /api/anomalies`
+
+Elenca le anomalie dalla più recente (`occurredAt` decrescente). Ruolo
+previsto con l'RBAC: Operatore energetico.
+
+| Parametro     | Obbligatorio | Significato                                                                        |
+| ------------- | ------------ | ---------------------------------------------------------------------------------- |
+| `status`      | no           | `open` (da gestire), `acknowledged` (prese in visione), `all` (predefinito)        |
+| `simulatorId` | no           | solo le anomalie di un dispositivo                                                 |
+| `buildingId`  | no           | solo le anomalie dei dispositivi assegnati a un edificio                           |
+| `from`, `to`  | no           | intervallo su `occurredAt`, ISO-8601 (es. `2026-12-03T08:00:00Z`), estremi inclusi |
+
+| Status                      | Quando                                         | Corpo (esempio)                                                      |
+| --------------------------- | ---------------------------------------------- | -------------------------------------------------------------------- |
+| `200 OK`                    | sempre, anche senza risultati                  | `[ { "id": 12, "type": "ABOVE_MAX", ... } ]`                         |
+| `400 Bad Request`           | `status` non valido o `from` successivo a `to` | `{ "errore": "status deve essere uno tra open, acknowledged, all" }` |
+| `422 Unprocessable Content` | dispositivo o edificio inesistente             | `{ "errore": "edificio non trovato: 99" }`                           |
+
+### `GET /api/anomalies/{id}`
+
+Una singola anomalia. Ruolo previsto: Operatore energetico.
+
+| Status          | Quando               | Corpo (esempio)                            |
+| --------------- | -------------------- | ------------------------------------------ |
+| `200 OK`        | anomalia trovata     | anomalia come nell'esempio sopra           |
+| `404 Not Found` | anomalia inesistente | `{ "errore": "anomalia non trovata: 99" }` |
+
+### `POST /api/anomalies/{id}/acknowledgement`
+
+Registra la **presa visione** di un'anomalia. Nessun corpo; l'autore arriva
+dall'header facoltativo `X-Autore` (se manca: `anonimo`), l'istante è quello
+del server. La misura e la soglia collegate non vengono modificate. La presa
+visione compare nel registro delle modifiche (`GET /api/audit?entityType=anomalia`,
+azione `presa visione`, prima `presa in visione=no`, dopo `presa in visione=sì`).
+Ruolo previsto: Operatore energetico; con l'RBAC l'autore sarà l'utente del token.
+
+| Status          | Quando                        | Corpo (esempio)                                                                                                     |
+| --------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `200 OK`        | presa visione registrata      | anomalia con `"acknowledged": true`, `"acknowledgedBy": "giulia.verdi"`, `"acknowledgedAt": "2026-12-03T09:00:00Z"` |
+| `404 Not Found` | anomalia inesistente          | `{ "errore": "anomalia non trovata: 99" }`                                                                          |
+| `409 Conflict`  | anomalia già presa in visione | `{ "errore": "anomalia già presa in visione da giulia.verdi il 2026-12-03T09:00:00Z" }`                             |
+
 ### `GET /api/audit`
 
 Registro delle modifiche alle configurazioni, dalla più recente. Filtro
-facoltativo `entityType` (`edificio`, `gruppo`, `dispositivo`, `soglia`).
+facoltativo `entityType` (`edificio`, `gruppo`, `dispositivo`, `soglia`,
+`anomalia`).
 Ruolo previsto: Amministratore.
 
 ```json
@@ -489,6 +588,10 @@ Ogni modifica è scritta anche nel log del backend
 > creazione, lettura, modifica e disattivazione, limiti e ambito non validi (`400`), campi
 > mancanti e riferimenti inesistenti (`422`), soglia inesistente (`404`), audit con autore e
 > valori prima/dopo, semantica del superamento e soglie applicabili a una misura.
+>
+> Anomalie e presa visione →
+> [AnomalyApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/AnomalyApiTests.java)
+> e [AnomalyServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/AnomalyServiceTests.java).
 >
 > Filtro di mascheramento →
 > [SensitiveDataMaskingConverterTests.java](../backend/src/test/java/it/energymonitor/backend/logging/SensitiveDataMaskingConverterTests.java).

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.AuditLogRepository;
 import it.energymonitor.backend.persistence.repository.BuildingRepository;
 import it.energymonitor.backend.persistence.repository.DeviceGroupRepository;
@@ -38,6 +39,9 @@ class ThresholdApiTests {
 	private MockMvc mvc;
 
 	@Autowired
+	private AnomalyRepository anomalyRepository;
+
+	@Autowired
 	private ThresholdRepository thresholdRepository;
 
 	@Autowired
@@ -58,6 +62,7 @@ class ThresholdApiTests {
 	@BeforeEach
 	@AfterEach
 	void clearDatabase() {
+		anomalyRepository.deleteAll();
 		thresholdRepository.deleteAll();
 		measurementRepository.deleteAll();
 		simulatorRepository.deleteAll();

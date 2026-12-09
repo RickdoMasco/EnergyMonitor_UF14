@@ -6,7 +6,7 @@
 
 ## Casi d'uso testati
 
-UC1, UC2, UC4, UC7, UC8
+UC1, UC2, UC4, UC5, UC6, UC7, UC8
 
 ## Matrice di test
 
@@ -68,6 +68,41 @@ Risultato osservabile: La soglia è persistita e la modifica è tracciata con au
 | 7   | _Semantica del superamento_          | _valori sotto il minimo, sopra il massimo, uguali ai limiti_             | _soglia min 10 / max 20; soglie con solo min o solo max_                                                        | _violata solo se `< min` o `> max`; uguale al limite non violata; limite assente non controllato_                         | _unit_        | _passa: `ThresholdServiceTests.violationIsStrictlyBelowMinOrAboveMax`, `violationChecksOnlyTheLimitsThatArePresent`_                                                                                 |
 | 8   | _Soglie applicabili a una misura_    | _misura di un dispositivo assegnato a un edificio_                       | _soglie ALL, DEVICE giusto/sbagliato, BUILDING giusto/sbagliato; dispositivo senza edificio; soglie non attive_ | _restituite ALL, DEVICE del dispositivo e BUILDING del suo edificio; nessuna BUILDING se non assegnato; inattive escluse_ | _unit_        | _passa: `ThresholdServiceTests.applicableThresholdsIncludeAllDeviceAndBuildingOfTheDevice`, `buildingThresholdsDoNotApplyToUnassignedDevice`, `inactiveThresholdsAreExcludedByTheQuery`_             |
 | 9   | _Pagina soglie_                      | _elenco, creazione, modifica rapida, attiva/disattiva, errore backend_   | _API mockata_                                                                                                   | _ambito leggibile (nome edificio / IP), corpo corretto delle richieste, messaggio d'errore del backend mostrato_          | _unit_        | _passa: `thresholds.spec.ts` (5 test)_                                                                                                                                                               |
+
+### UC5 — Generare e consultare un'anomalia
+
+Attore: Sistema di elaborazione; consultazione da parte dell'operatore.
+
+Precondizione: È acquisita una misura valida pertinente a una soglia attiva.
+
+Risultato osservabile: Il superamento di una soglia genera un'anomalia visibile, collegata alla misura e alla soglia.
+
+| #   | Requisito / vincolo                          | Caso di test                                                 | Input / precondizioni                                                     | Risultato atteso                                                                                                                           | Tipo              | Esito                                                                                        |
+| --- | -------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------------------------- |
+| 1   | _Superamento di una soglia genera un evento_ | _misura sopra il massimo_                                    | _soglia `power` max 5 (ALL), misure 3 e 7.5 via `POST /api/measurements`_ | _solo la 7.5 genera un'anomalia `ABOVE_MAX` con limite 5, visibile in `GET /api/anomalies?status=open`, collegata a misura e soglia (RF6)_ | _integration_     | _passa: `AnomalyApiTests.exceedingAThresholdGeneratesAVisibleAnomalyAndKeepsTheMeasurement`_ |
+| 2   | _La misura originale non viene modificata_   | _consultazione della misura dopo l'anomalia_                 | _come #1_                                                                 | _`GET /api/measurements` restituisce ancora il valore 7.5 con lo stesso id_                                                                | _integration_     | _passa: `AnomalyApiTests.exceedingAThresholdGeneratesAVisibleAnomalyAndKeepsTheMeasurement`_ |
+| 3   | _Tipo e limite corretti_                     | _valore sopra il massimo, sotto il minimo, uguale al limite_ | _soglia min 1 / max 5; valori 7.5, 0.5, 5_                                | _`ABOVE_MAX` con limite 5; `BELOW_MIN` con limite 1; nessuna anomalia per il valore uguale al limite_                                      | _unit_            | _passa: `AnomalyServiceTests`_                                                               |
+| 4   | _Più soglie violate_                         | _misura che viola due soglie su tre_                         | _soglie max 5, 6, 10; valore 7.5_                                         | _due anomalie, con limiti 5 e 6_                                                                                                           | _unit_            | _passa: `AnomalyServiceTests.everyViolatedThresholdCreatesItsOwnAnomaly`_                    |
+| 5   | _Consultazione filtrata_                     | _filtro per edificio, dispositivo e periodo_                 | _due dispositivi in edifici diversi, entrambi sopra soglia_               | _ordine dalla più recente; `buildingId`, `simulatorId` e `from` restituiscono solo l'anomalia attesa_                                      | _integration_     | _passa: `AnomalyApiTests.filtersByBuildingAndDeviceFromTheNewest`_                           |
+| 6   | _Filtri non validi_                          | _stato sconosciuto, edificio inesistente, id inesistente_    | _`status=chiuse`, `buildingId=999999`, `GET /api/anomalies/999999`_       | _400, 422 e 404 con messaggio in italiano_                                                                                                 | _integration_     | _passa: `AnomalyApiTests.rejectsInvalidFiltersAndUnknownAnomalies`_                          |
+| 7   | _Pagina anomalie_                            | _elenco, tipo leggibile, stato_                              | _API simulata_                                                            | _mostra "sopra il massimo"/"sotto il minimo", badge "da gestire" o "presa in visione da ..."; filtro predefinito "da gestire"_             | _unit (frontend)_ | _passa: `anomalies.spec.ts`_                                                                 |
+
+### UC6 — Registrare la presa visione
+
+Attore: Operatore energetico.
+
+Precondizione: Anomalia consultabile (l'autenticazione arriverà con l'RBAC).
+
+Risultato osservabile: L'operatore prende visione di un'anomalia; autore e data restano registrati e la misura non cambia.
+
+| #   | Requisito / vincolo                            | Caso di test                            | Input / precondizioni                              | Risultato atteso                                                                                                                | Tipo              | Esito                                                                       |
+| --- | ---------------------------------------------- | --------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
+| 1   | _Utente autenticato come Operatore energetico_ | _presa visione senza autenticazione_    | _nessun token_                                     | _401_                                                                                                                           | _integration_     | _fallisce: autenticazione non ancora implementata (criticità C1)_           |
+| 2   | _Presa visione registrata (RF7)_               | _prima presa visione_                   | _anomalia aperta, header `X-Autore: giulia.verdi`_ | _200 con `acknowledged=true`, autore e data; compare in `status=acknowledged` e non più in `status=open`_                       | _integration_     | _passa: `AnomalyApiTests.acknowledgementIsRecordedOnceAndTracedInTheAudit`_ |
+| 3   | _Presa visione unica_                          | _seconda presa visione_                 | _anomalia già presa in visione_                    | _409 "anomalia già presa in visione da giulia.verdi il ..."_                                                                    | _integration_     | _passa: `AnomalyApiTests.acknowledgementIsRecordedOnceAndTracedInTheAudit`_ |
+| 4   | _Tracciamento_                                 | _registro delle modifiche_              | _dopo #2_                                          | _`GET /api/audit?entityType=anomalia`: azione `presa visione`, autore, prima `presa in visione=no`, dopo `presa in visione=sì`_ | _integration_     | _passa: `AnomalyApiTests.acknowledgementIsRecordedOnceAndTracedInTheAudit`_ |
+| 5   | _Autore e istante_                             | _autore normalizzato, orologio fisso_   | _autore con spazi o assente_                       | _autore senza spazi o `anonimo`; istante uguale al `Clock`_                                                                     | _unit_            | _passa: `AnomalyServiceTests`_                                              |
+| 6   | _Pagina: pulsante "Prendi visione"_            | _solo sulle aperte; errore del backend_ | _API simulata_                                     | _pulsante solo sulle anomalie aperte; dopo il clic l'elenco si ricarica; il 409 mostra il messaggio del backend_                | _unit (frontend)_ | _passa: `anomalies.spec.ts`_                                                |
 
 ### UC7 — Gestire edifici, dispositivi e utenti --> aggiungere un nuovo sensore
 

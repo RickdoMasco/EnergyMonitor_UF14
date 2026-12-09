@@ -107,4 +107,25 @@ audit e hash delle password sono nel lavoro RBAC.
     - **C2 (autorizzazione)**: resta aperta; il ruolo previsto (Responsabile per le modifiche,
       Operatore per la lettura) è indicato nel javadoc di `ThresholdController`, pronto per `@RequireRole`.
 
+- **Anomalie e presa visione** (`/api/anomalies`):
+    - **Validazione input**: `status` accetta solo `open`, `acknowledged`, `all`
+      (altrimenti 400); `simulatorId`/`buildingId` inesistenti → 422; date non
+      ISO-8601 → 400. Nessun corpo nella presa visione.
+    - **Integrità dei dati (RF7)**: la presa visione modifica solo
+      `acknowledged_by`/`acknowledged_at` dell'anomalia; misura e soglia restano
+      invariate (verificato in `AnomalyApiTests`). La presa visione è unica: una
+      seconda richiesta risponde 409 e non sovrascrive l'autore originale, anche
+      se le due richieste arrivano nello stesso istante (la riga dell'anomalia è
+      bloccata durante la presa visione).
+    - **Audit**: ogni presa visione è scritta in `audit_log` (azione
+      `presa visione`, entità `anomalia`) e nel log del backend; la generazione
+      delle anomalie è nel log (`anomalia generata ...`) senza dati sensibili.
+    - **Autore non autenticato**: fino all'RBAC l'autore arriva dall'header
+      `X-Autore`, quindi chiunque raggiunga l'API può prendere visione a nome di
+      altri (stessa criticità C1 delle altre configurazioni). Con l'RBAC:
+      `@RequireRole` Operatore energetico su `AnomalyController` e autore preso
+      dal token.
+    - **Disponibilità**: `GET /api/anomalies` non ha un limite di righe; con molte
+      anomalie conviene filtrare per periodo (`from`/`to`).
+
 La review incrociata di un altro team è ancora da fare.

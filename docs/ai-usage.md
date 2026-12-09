@@ -306,6 +306,38 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
   `ThresholdService.isViolated`, quindi cambiarla dopo la risposta del cliente tocca un solo metodo
   e i suoi test.
 
+### Caso 8 — Anomalie generate al superamento delle soglie e presa visione
+
+- **Dove**: `backend/.../service/AnomalyService.java`, `api/AnomalyController.java`,
+  `persistence/entity/AnomalyEntity.java`, `domain/Anomaly.java`,
+  `domain/AnomalyType.java`; una riga in `service/BackendService.createMeasurement`;
+  pagina Angular `frontend/src/app/anomalies/`.
+
+- **Chiesto**: all'assistente AI (Claude) di generare un'anomalia quando una
+  misura supera una soglia, collegata a misura e soglia (RF6), e di permettere
+  la presa visione senza modificare la misura (RF7), riusando la semantica del
+  superamento già definita in `ThresholdService` e toccando `BackendService`
+  solo con la chiamata alla valutazione.
+
+- **Ottenuto**: valutazione nella stessa transazione dell'acquisizione con
+  `ThresholdService.findApplicable` e `isViolated`; un'anomalia per soglia
+  violata con limite e valori copiati; presa visione con autore normalizzato,
+  istante dal bean `Clock`, 409 alla seconda richiesta e traccia nell'audit.
+
+- **Verificato**: `gradlew check` verde (unit `AnomalyServiceTests`,
+  `BackendServiceTests`; integrazione `AnomalyApiTests` su PostgreSQL, con
+  misura 3 senza anomalia e misura 7.5 con anomalia `ABOVE_MAX` e valore della
+  misura invariato), test frontend `anomalies.spec.ts`. La nuova tabella ha
+  chiavi esterne verso misure e soglie: le classi di integrazione esistenti
+  che svuotano quelle tabelle sono state aggiornate per svuotare prima le anomalie.
+
+- **Esito**: tenuto. Il 409 riusa il gestore di `DuplicateResourceException`
+  con una sottoclasse dedicata invece di aggiungere un gestore nuovo.
+
+- **Perché**: copre "generazione di eventi quando una soglia viene superata",
+  "consultazione e presa visione delle anomalie" e il criterio di accettazione
+  "il superamento di una soglia genera un'anomalia visibile".
+
 ## Log dei test generati
 
 | Test                                              | Tipo          | Verificato come                                                                                        | Esito  | Perché                                                       |

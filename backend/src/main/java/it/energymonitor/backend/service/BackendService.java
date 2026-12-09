@@ -26,6 +26,7 @@ public class BackendService {
 	private final SensorSimulatorRepository simulatorRepository;
 	private final QuantityRepository quantityRepository;
 	private final MeasurementRepository measurementRepository;
+	private final AnomalyService anomalyService;
 
 	public SensorSimulator createSimulator(CreateSimulator request) {
 		requireRequest(request);
@@ -80,6 +81,7 @@ public class BackendService {
 				unit,
 				request.measuredAt() == null ? receivedAt : request.measuredAt()));
 		simulator.recordContact(IngestionOutcome.ACCEPTED, null, receivedAt);
+		anomalyService.evaluate(measurement);
 		return toMeasurement(measurement);
 	}
 
