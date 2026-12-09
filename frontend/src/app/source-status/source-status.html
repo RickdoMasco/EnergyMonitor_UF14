@@ -1,0 +1,88 @@
+<main class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Monitoraggio</p>
+      <h1>Stato delle sorgenti</h1>
+      <p class="subtitle">
+        Lo stato della piattaforma è separato: se questa pagina risponde, il backend è attivo. Qui
+        si vede quali dispositivi stanno inviando dati.
+      </p>
+    </div>
+    <a class="back-link" routerLink="/">← Home</a>
+  </header>
+
+  @if (error()) {
+    <p class="message error">{{ error() }}</p>
+  }
+
+  <section class="card">
+    <div class="form-row">
+      <button type="button" (click)="refresh()">Aggiorna</button>
+      @if (report(); as data) {
+        <span>
+          Controllato alle {{ data.checkedAt | date: 'mediumTime' }}. Una sorgente è offline se
+          l'ultimo contatto è più vecchio di {{ data.offlineAfterSeconds }} secondi. Aggiornamento
+          automatico ogni {{ refreshSeconds }} secondi.
+        </span>
+      }
+    </div>
+    @if (report(); as data) {
+      <div class="counters">
+        <div class="counter">
+          <span class="badge ok">online</span><strong>{{ data.online }}</strong>
+        </div>
+        <div class="counter">
+          <span class="badge ko">offline</span><strong>{{ data.offline }}</strong>
+        </div>
+        <div class="counter">
+          <span class="badge warn">mai visti</span><strong>{{ data.neverSeen }}</strong>
+        </div>
+        <div class="counter">
+          <span class="badge warn">disattivati</span><strong>{{ data.disabled }}</strong>
+        </div>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Sorgenti</h2>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>IP</th>
+            <th>Edificio</th>
+            <th>Stato</th>
+            <th>Ultimo contatto</th>
+            <th>Secondi fa</th>
+            <th>Ultimo esito</th>
+            <th>Motivo</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (source of report()?.sources ?? []; track source.simulatorId) {
+            <tr>
+              <td class="mono">{{ source.simulatorId }}</td>
+              <td class="mono">{{ source.ipAddress }}</td>
+              <td class="mono">{{ source.buildingId ?? '—' }}</td>
+              <td>
+                <span class="badge" [ngClass]="badgeClass(source.status)">
+                  {{ statusLabel(source.status) }}
+                </span>
+              </td>
+              <td>{{ source.lastContactAt ? (source.lastContactAt | date: 'medium') : '—' }}</td>
+              <td class="mono">{{ source.secondsSinceLastContact ?? '—' }}</td>
+              <td>{{ source.lastOutcome ?? '—' }}</td>
+              <td>{{ source.lastOutcomeReason ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="empty">Nessun dispositivo registrato</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
