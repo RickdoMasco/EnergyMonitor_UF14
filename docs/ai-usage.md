@@ -122,6 +122,12 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
 - **Perché**: la verifica del codice backend e di `docs/API.md` ha mostrato
   che gli endpoint v1 necessari alla dashboard sono ancora una proposta.
 
+- **Aggiornamento (03/12/2026)**: il backend della dashboard ora esiste
+  (`GET /api/dashboard/scopes` e `GET /api/dashboard`, vedi Caso 9). È stato
+  scritto sul contratto delle interfacce TypeScript di questo caso, senza
+  modificare il frontend: i test `dashboard.spec.ts` restano verdi e la pagina
+  mostra dati reali invece dell'errore API.
+
 ### Caso 2 — Testing ad hoc del frontend dashboard
 
 - **Dove**: `frontend/src/app/dashboard/dashboard.spec.ts`.
@@ -337,6 +343,38 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
 - **Perché**: copre "generazione di eventi quando una soglia viene superata",
   "consultazione e presa visione delle anomalie" e il criterio di accettazione
   "il superamento di una soglia genera un'anomalia visibile".
+
+### Caso 9 — Backend della dashboard di sintesi per edificio e gruppo
+
+- **Dove**: `backend/.../api/DashboardController.java`, `service/DashboardService.java`,
+  record `domain/Dashboard*.java`, due query derivate in `SensorSimulatorRepository`;
+  test `DashboardServiceTests` e `DashboardApiTests`.
+
+- **Chiesto**: all'assistente AI (Claude) di implementare gli endpoint chiamati dalla
+  pagina Angular già esistente (Caso 1), rispettando esattamente il contratto delle
+  interfacce TypeScript e senza toccare il frontend: KPI (dispositivi online, anomalie da
+  gestire, potenza attuale, temperatura e umidità medie) con stato normal/warning/critical,
+  trend orario della potenza nel fuso Europe/Rome, ultime anomalie con gravità e indicazione
+  di dati obsoleti, riusando stato sorgenti, consultazione misure e anomalie già presenti.
+
+- **Ottenuto**: un service che riusa `SourceStatusService.statusOf`,
+  `MeasurementQueryService.getLatest`/`getHistory` e `AnomalyRepository` con filtri
+  per ambito; etichette e soglie come costanti con nome; stati e gravità come enum serializzati
+  in minuscolo. Nessuna tabella nuova.
+
+- **Verificato**: `gradlew check` verde (15 unit test con orologio fisso: KPI e stati, tutti i
+  gradini di gravità e limite 0, trend in ora solare e legale, `stale` al confine, ambito
+  vuoto, 400/422; 4 test di integrazione su PostgreSQL che creano via API edificio, gruppo,
+  dispositivi, misure e una soglia superata). `npx ng test --watch=false` verde senza modifiche
+  al frontend.
+
+- **Esito**: tenuto, con una correzione: la prima versione leggeva lo storico di 24 ore in una
+  sola chiamata con limite 10000; con il simulatore che invia ogni 10 s bastano due dispositivi
+  per superarlo e perdere le ore più vecchie. Ora lo storico è letto un'ora alla volta.
+
+- **Perché**: completa RF8 e UC3 ("vista sintetica per edificio o gruppo", "indicatori
+  aggregati" del Responsabile) con il frontend già pronto; il controllo dei ruoli arriverà
+  con l'RBAC.
 
 ## Log dei test generati
 

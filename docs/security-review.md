@@ -15,16 +15,18 @@
 
 Punti di ingresso non fidati dell'applicazione:
 
-| #   | Ingresso                       | Esposto a   | Stato                                                                                             |
-| --- | ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------- |
-| 1   | `POST /api/simulators`         | chiunque    | **Nessuna autenticazione**                                                                        |
-| 2   | `GET /api/simulators`          | chiunque    | **Nessuna autenticazione**                                                                        |
-| 3   | `POST /api/measurements`       | chiunque    | **Nessuna autenticazione**                                                                        |
-| 4   | Ingress NGINX (`/`, `/api`)    | rete        | solo HTTPS su `energymonitor.local` (certificato self-signed); HTTP rediretto, altri host → `404` |
-| 5   | Dipendenze npm / Gradle        | —           | lockfile npm e Gradle; `npm audit` e OSV-Scanner eseguiti                                         |
-| 6   | PostgreSQL (porta 5433 host)   | rete locale | credenziali da `config/dev.env`                                                                   |
-| 7   | `POST`/`PUT /api/thresholds`   | chiunque    | **Nessuna autenticazione**; input validato lato server; audit                                     |
-| 8   | `GET /api/thresholds`, `/{id}` | chiunque    | **Nessuna autenticazione**                                                                        |
+| #   | Ingresso                       | Esposto a   | Stato                                                                                                  |
+| --- | ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------ |
+| 1   | `POST /api/simulators`         | chiunque    | **Nessuna autenticazione**                                                                             |
+| 2   | `GET /api/simulators`          | chiunque    | **Nessuna autenticazione**                                                                             |
+| 3   | `POST /api/measurements`       | chiunque    | **Nessuna autenticazione**                                                                             |
+| 4   | Ingress NGINX (`/`, `/api`)    | rete        | solo HTTPS su `energymonitor.local` (certificato self-signed); HTTP rediretto, altri host → `404`      |
+| 5   | Dipendenze npm / Gradle        | —           | lockfile npm e Gradle; `npm audit` e OSV-Scanner eseguiti                                              |
+| 6   | PostgreSQL (porta 5433 host)   | rete locale | credenziali da `config/dev.env`                                                                        |
+| 7   | `POST`/`PUT /api/thresholds`   | chiunque    | **Nessuna autenticazione**; input validato lato server; audit                                          |
+| 8   | `GET /api/thresholds`, `/{id}` | chiunque    | **Nessuna autenticazione**                                                                             |
+| 9   | `GET /api/dashboard/scopes`    | chiunque    | **Nessuna autenticazione**; sola lettura                                                               |
+| 10  | `GET /api/dashboard`           | chiunque    | **Nessuna autenticazione**; sola lettura; `scopeType` in elenco chiuso, `scopeId` verificato (400/422) |
 
 ## Checklist
 
@@ -127,5 +129,19 @@ audit e hash delle password sono nel lavoro RBAC.
       dal token.
     - **Disponibilità**: `GET /api/anomalies` non ha un limite di righe; con molte
       anomalie conviene filtrare per periodo (`from`/`to`).
+
+- **Dashboard di sintesi** (`/api/dashboard`):
+    - Validazione input: `scopeType` accetta solo `building`/`group` (400), `scopeId` deve essere un
+      intero (400) e un edificio/gruppo esistente (422); le query usano parametri JPA/Criteria, non
+      stringhe concatenate.
+    - Dati esposti: nomi di edifici/gruppi, valori aggregati, id dei dispositivi nelle descrizioni
+      delle anomalie. Nessun IP, MAC, autore della presa visione o dato personale.
+    - Audit: non serve, gli endpoint non modificano dati.
+    - Resta aperto C1/C2: con l'RBAC gli endpoint andranno limitati a Responsabile e Operatore
+      energetico (`@RequireRole`).
+    - Carico: ogni richiesta esegue un numero limitato di query (dispositivi, ultime misure, 2 sulle
+      anomalie più la lettura dei dispositivi delle 10 anomalie recenti, 24 letture orarie dello
+      storico con limite 10000 ciascuna, ognuna con il controllo dell'ambito), indipendente dal numero
+      di misure; senza autenticazione chiamate ripetute possono comunque generare carico sul database.
 
 La review incrociata di un altro team è ancora da fare.
