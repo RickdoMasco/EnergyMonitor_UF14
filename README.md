@@ -56,11 +56,33 @@ Ogni ambiente ha la sua guida. Parti da qui e apri quella che ti serve:
 | Configurazione      | [docs/configuration.md](./docs/configuration.md)                                      | Variabili d'ambiente, file `config/*.env`, profili Spring     |
 | Rilascio e rollback | [docs/deployment.md](./docs/deployment.md)                                            | Procedura di rilascio, checklist, rollback                    |
 
-**Prima di tutto**, crea i file di configurazione locali (ignorati da Git):
+I comandi delle guide sono scritti per Windows (PowerShell) e per macOS e Linux
+(bash o zsh). Quando le due versioni sono uguali c'è un solo blocco. Le differenze
+principali:
+
+| Cosa                    | Windows (PowerShell)                 | macOS e Linux                    |
+| ----------------------- | ------------------------------------ | -------------------------------- |
+| Gradle del backend      | `.\backend\gradlew.bat -p backend …` | `./backend/gradlew -p backend …` |
+| Copiare un file         | `Copy-Item a b`                      | `cp a b`                         |
+| Separatore dei percorsi | `config\dev.env`                     | `config/dev.env`                 |
+| Variabile d'ambiente    | `$env:NOME = "valore"`               | `export NOME=valore`             |
+| Comando su più righe    | `` ` `` a fine riga                  | `\` a fine riga                  |
+| `curl`                  | `curl.exe`                           | `curl`                           |
+
+**Prima di tutto**, crea i file di configurazione locali (ignorati da Git).
+
+Windows (PowerShell):
 
 ```powershell
 Copy-Item .env.example config\dev.env
 Copy-Item config.json.example config.json
+```
+
+macOS e Linux:
+
+```bash
+cp .env.example config/dev.env
+cp config.json.example config.json
 ```
 
 Poi compila `config/dev.env` con i valori PostgreSQL e `config.json` con la
@@ -69,16 +91,17 @@ chiave PrimeNG. I dettagli delle variabili sono in
 
 ### Test
 
-| Componente            | Comando                                            | Note                                               |
-| --------------------- | -------------------------------------------------- | -------------------------------------------------- |
-| Backend, unit         | `.\backend\gradlew.bat -p backend test`            | nessun database, nessun Docker                     |
-| Backend, integrazione | `.\backend\gradlew.bat -p backend integrationTest` | PostgreSQL reale con Testcontainers (serve Docker) |
-| Backend, tutto        | `.\backend\gradlew.bat -p backend check`           | unit + integrazione                                |
-| Frontend              | `npm run test` (da `frontend/`)                    | Vitest via Angular CLI                             |
-| Simulatore            | `node --test` (da `simulator/`)                    | nessun backend richiesto                           |
+| Componente            | Windows (PowerShell)                               | macOS e Linux                                  | Note                                               |
+| --------------------- | -------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- |
+| Backend, unit         | `.\backend\gradlew.bat -p backend test`            | `./backend/gradlew -p backend test`            | nessun database, nessun Docker                     |
+| Backend, integrazione | `.\backend\gradlew.bat -p backend integrationTest` | `./backend/gradlew -p backend integrationTest` | PostgreSQL reale con Testcontainers (serve Docker) |
+| Backend, tutto        | `.\backend\gradlew.bat -p backend check`           | `./backend/gradlew -p backend check`           | unit + integrazione                                |
+| Frontend              | `npm run test` (da `frontend/`)                    | `npm run test` (da `frontend/`)                | Vitest via Angular CLI                             |
+| Simulatore            | `node --test` (da `simulator/`)                    | `node --test` (da `simulator/`)                | nessun backend richiesto                           |
 
 Il backend risponde su `http://localhost:8080`; se la porta è occupata,
-avvialo con `.\backend\gradlew.bat -p backend bootRun --args='--server.port=18080'`.
+avvialo con `.\backend\gradlew.bat -p backend bootRun --args='--server.port=18080'`
+(macOS e Linux: `./backend/gradlew -p backend bootRun --args='--server.port=18080'`).
 Gli endpoint implementati sono in [`docs/API.md`](./docs/API.md). Per fermare
 PostgreSQL usa `docker compose down` (i dati restano nel volume
 `postgres-data`); `docker compose down -v` elimina anche il volume.

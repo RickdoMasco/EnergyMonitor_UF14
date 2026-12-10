@@ -20,14 +20,16 @@ né il cluster Kubernetes né l'Ingress Controller.
 
 ## Prerequisiti
 
-- Docker Desktop installato, con Kubernetes abilitato e avviato.
+- Docker Desktop installato, con Kubernetes abilitato e avviato. Vale anche su
+  macOS e su Linux (Docker Desktop per Linux); con altri cluster locali vedi la
+  nota in fondo al passo 3.
 - `docker` e `kubectl` disponibili nel terminale.
 - Ingress Controller NGINX installato nel cluster nel namespace
   `ingress-nginx`. Il file `k8s/ingress.yaml` configura solo la risorsa
   applicativa Ingress, non installa il controller. Se manca, si installa una
   volta per cluster dal manifest ufficiale, alla versione usata nei test:
 
-    ```powershell
+    ```
     kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/cloud/deploy.yaml
     kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
     ```
@@ -39,7 +41,7 @@ né il cluster Kubernetes né l'Ingress Controller.
 Verifica che il contesto Kubernetes selezionato sia quello di Docker Desktop
 e che il service dell'Ingress Controller esista:
 
-```powershell
+```
 kubectl config current-context
 kubectl get service ingress-nginx-controller -n ingress-nginx
 ```
@@ -50,9 +52,9 @@ Esegui i comandi seguenti dalla root del repository.
 
 ### 1. Avvia PostgreSQL
 
-```powershell
-docker compose --env-file .\config\dev.env up -d postgres
-docker compose --env-file .\config\dev.env ps
+```
+docker compose --env-file config/dev.env up -d postgres
+docker compose --env-file config/dev.env ps
 ```
 
 Attendi che il servizio PostgreSQL risulti `healthy`. La porta host
@@ -62,7 +64,7 @@ Attendi che il servizio PostgreSQL risulti `healthy`. La porta host
 Il cluster è l'ambiente TEST e usa un database separato da DEV. Crealo una
 sola volta:
 
-```powershell
+```
 docker exec energymonitor-postgres sh -c 'createdb -U "$POSTGRES_USER" energymonitor_test'
 ```
 
@@ -71,9 +73,18 @@ docker exec energymonitor-postgres sh -c 'createdb -U "$POSTGRES_USER" energymon
 Il file `k8s/secret-example.yaml` è un template: non applicarlo direttamente,
 perché la password è un segnaposto. Creane una copia locale:
 
+Windows (PowerShell):
+
 ```powershell
 Copy-Item k8s/secret-example.yaml k8s/energymonitor-postgres-secret.local.yaml
 notepad k8s/energymonitor-postgres-secret.local.yaml
+```
+
+macOS e Linux (al posto di `nano` va bene qualsiasi editor):
+
+```bash
+cp k8s/secret-example.yaml k8s/energymonitor-postgres-secret.local.yaml
+nano k8s/energymonitor-postgres-secret.local.yaml
 ```
 
 Imposta nel file locale `POSTGRES_USER` e `POSTGRES_PASSWORD` agli stessi
@@ -84,7 +95,7 @@ backend userebbe il database di DEV. Mantieni il nome
 del Secret `energymonitor-postgres-secret`, poi applica soltanto la copia
 locale:
 
-```powershell
+```
 kubectl apply -f k8s/energymonitor-postgres-secret.local.yaml
 ```
 
@@ -103,7 +114,14 @@ La cartella `k8s/tls/` è esclusa da Git.
 Genera il JAR del backend e costruisci la relativa immagine:
 
 ```powershell
-.\backend\gradlew.bat -p backend bootJar
+.\backend\gradlew.bat -p backend bootJar   # Windows (PowerShell)
+```
+
+```bash
+./backend/gradlew -p backend bootJar       # macOS e Linux
+```
+
+```
 docker build -f docker/backend/Dockerfile -t energymonitor-backend:0.2.0 ./backend
 ```
 
@@ -114,9 +132,19 @@ Il Dockerfile frontend legge `config/config.json` per generare la build
 Angular. Crea la configurazione dal template, sostituisci il valore
 segnaposto con la licenza PrimeNG valida e costruisci l'immagine dalla root:
 
+Windows (PowerShell):
+
 ```powershell
 Copy-Item config.json.example config/config.json
 notepad config/config.json
+docker build -f docker/frontend/Dockerfile -t energymonitor-frontend:0.1.0 ./
+```
+
+macOS e Linux:
+
+```bash
+cp config.json.example config/config.json
+nano config/config.json
 docker build -f docker/frontend/Dockerfile -t energymonitor-frontend:0.1.0 ./
 ```
 
@@ -125,13 +153,21 @@ sono usate dai Deployment con `imagePullPolicy: IfNotPresent`. Per cluster
 diversi da quello di Docker Desktop, rendi le immagini accessibili al runtime
 del cluster prima del deployment.
 
+Ad esempio su Linux, con minikube o kind al posto di Docker Desktop, le immagini
+costruite in locale si caricano nel cluster con
+`minikube image load energymonitor-backend:0.2.0` oppure
+`kind load docker-image energymonitor-backend:0.2.0` (e lo stesso per il
+frontend). In questo caso `host.docker.internal` nella ConfigMap può non
+raggiungere PostgreSQL: va sostituito con l'indirizzo dell'host visto dal
+cluster.
+
 ### 4. Applica i manifest applicativi
 
 Applica i manifest uno per volta. Non usare `kubectl apply -f k8s/`: quel
 comando includerebbe anche `secret-example.yaml`, che potrebbe sovrascrivere
 il Secret locale con la password segnaposto.
 
-```powershell
+```
 kubectl apply -f k8s/configmap.yaml
 kubectl apply -f k8s/deployment-backend.yaml
 kubectl apply -f k8s/deployment-frontend.yaml
@@ -142,7 +178,7 @@ kubectl apply -f k8s/ingress.yaml
 
 Attendi che entrambi i Deployment siano pronti e controlla le risorse:
 
-```powershell
+```
 kubectl rollout status deployment/energymonitor-backend --timeout=180s
 kubectl rollout status deployment/energymonitor-frontend --timeout=180s
 kubectl get pods
@@ -163,7 +199,7 @@ endpoint di Spring Boot Actuator:
 
 In un terminale dedicato, inoltra la porta HTTPS del controller Ingress:
 
-```powershell
+```
 kubectl -n ingress-nginx port-forward service/ingress-nginx-controller 8443:443
 ```
 
@@ -175,7 +211,8 @@ Lascia il port-forward in esecuzione. L'Ingress risponde solo all'host
 - `/` al frontend Angular;
 - `/api/...` al backend Spring Boot.
 
-Puoi verificare le risposte da un altro terminale:
+Puoi verificare le risposte da un altro terminale (su macOS e Linux `curl` al
+posto di `curl.exe`):
 
 ```powershell
 curl.exe -k -I --resolve energymonitor.local:8443:127.0.0.1 https://energymonitor.local:8443/
@@ -196,7 +233,7 @@ continua ad ascoltare sulla porta `5432` all'interno del container.
 
 ### Stato e log
 
-```powershell
+```
 kubectl get pods
 kubectl describe pod -l app=energymonitor-backend
 kubectl logs deployment/energymonitor-backend --tail=100
@@ -207,7 +244,7 @@ kubectl logs -n ingress-nginx deployment/ingress-nginx-controller --tail=100
 Se il backend è in `CrashLoopBackOff`, controlla anche i log del container
 precedente:
 
-```powershell
+```
 kubectl logs deployment/energymonitor-backend --previous --tail=100
 ```
 
@@ -228,13 +265,18 @@ Controlla quale processo ascolta sulla porta:
 
 ```powershell
 Get-NetTCPConnection -LocalPort 8443 -State Listen -ErrorAction SilentlyContinue |
-  Select-Object OwningProcess,LocalAddress,LocalPort
+  Select-Object OwningProcess,LocalAddress,LocalPort   # Windows (PowerShell)
+```
+
+```bash
+lsof -iTCP:8443 -sTCP:LISTEN   # macOS
+ss -ltnp | grep 8443           # Linux
 ```
 
 Se esiste già un port-forward, usa quello o interrompilo con `Ctrl+C` nel
 terminale che lo esegue. In alternativa inoltra una porta locale diversa:
 
-```powershell
+```
 kubectl -n ingress-nginx port-forward service/ingress-nginx-controller 8444:443
 ```
 
@@ -246,7 +288,7 @@ Se appare `Welcome to nginx!`, il pod potrebbe usare una vecchia immagine
 frontend. Ricostruiscila con una **nuova** versione e rilasciala (procedura in
 [docs/deployment.md](docs/deployment.md)):
 
-```powershell
+```
 docker build -f docker/frontend/Dockerfile -t energymonitor-frontend:<versione> ./
 kubectl set image deployment/energymonitor-frontend frontend=energymonitor-frontend:<versione>
 kubectl rollout status deployment/energymonitor-frontend --timeout=180s
