@@ -57,15 +57,14 @@ public class JwtService {
 
     /**
      * Funzione che controlla la validità del token quando viene inviato dal client (insieme al payload effettivo)
-     * @param token
-     * @return
+     * @param token (in formato String)
+     * @return 
      */
     public Jws<Claims> parseAndValidate(String token){
         return Jwts.parser()
             .verifyWith((SecretKey)key) 
             .build()
             .parseSignedClaims(token);
-
     }
 
 

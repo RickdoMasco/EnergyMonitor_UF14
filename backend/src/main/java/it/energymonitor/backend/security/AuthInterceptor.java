@@ -4,7 +4,11 @@ import io.jsonwebtoken.JwtException;
 import it.energymonitor.backend.service.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -23,7 +27,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class AuthInterceptor implements HandlerInterceptor {
 
 	// Nome del claim scritto da JwtService.CreateJWT
-	private static final String ROLE_CLAIM = "role";
+	private static final String ROLES_CLAIM = "roles";
 	private static final String BEARER_PREFIX = "Bearer ";
 	private static final String MISSING_TOKEN_MESSAGE = "autenticazione richiesta";
 	private static final String INVALID_TOKEN_MESSAGE = "token non valido o scaduto";
@@ -31,34 +35,64 @@ public class AuthInterceptor implements HandlerInterceptor {
 
 	private final JwtService jwtService;
 
+	/*
+	 * Intercettazione, prima che venga effettivamente passata all'endpoint, della richiesta che arriva dal client.
+	 */
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-		if (!(handler instanceof HandlerMethod method)
-				|| HttpMethod.OPTIONS.matches(request.getMethod())) {
+		
+		if (!(handler instanceof HandlerMethod method) || HttpMethod.OPTIONS.matches(request.getMethod())) {
 			return true;
 		}
 
+		/*
+		 * Controllo sulla presenza del prefisso del token nell'header
+		 */
 		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 		if (header == null || !header.startsWith(BEARER_PREFIX)) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, MISSING_TOKEN_MESSAGE);
 		}
 
-		String role;
-		try {
-			role = jwtService.parseAndValidate(header.substring(BEARER_PREFIX.length()).trim())
-					.getPayload()
-					.get(ROLE_CLAIM, String.class);
+		
+		List<String> roles = new ArrayList<String>() ;
+		/**
+		 * Estrarre i ruoli dal token e salvataggio in un array di String
+		 */
+		try { 
+			roles.add(
+					//rimozione del prefisso presente nell'header
+					jwtService.parseAndValidate(header.substring(BEARER_PREFIX.length()).trim())
+					//ricerca del claim 'roles' all'interno del payload del token
+					.getPayload() 
+					.get(ROLES_CLAIM, List.class));
 		} catch (JwtException | IllegalArgumentException exception) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_TOKEN_MESSAGE);
 		}
-		if (role == null) {
+		if (roles.size() == 0 || roles == null) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_TOKEN_MESSAGE);
 		}
-
+		
+		
 		RequireRole required = method.getMethodAnnotation(RequireRole.class);
-		if (required != null && !Arrays.asList(required.value()).contains(role)) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE);
+		
+		/**
+		 * Verifica della presenza del ruolo trovato
+		 */
+		if(required != null){ //Controllo che l'endpoint contenga l'annotazione per decidere il ruolo per quell'endpoint
+			//prelevare il valore di allowed così da poterlo confrontare con quello presente nei claims del token
+			List<String> allowed = Arrays.asList(required.value());
+
+		
+		
+		
+			for (int i=0; i<roles.size(); i++){
+				if ( !Arrays.asList(required.value()).contains(roles.get(i))) //Controllo che l'annotazione posta sull'endpoint attualmente controllato dall'interceptor corrisponda 
+					{														  //con almeno uno dei ruoli contenuti nei claims del token JWT della richiesta che è arrivata 
+					throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE);
+				}
+			}
+			return true;
 		}
-		return true;
+	
 	}
 }

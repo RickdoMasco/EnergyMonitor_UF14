@@ -58,7 +58,7 @@ public class BackendController {
 
 	@PostMapping("/simulators")
 	@ResponseStatus(HttpStatus.CREATED)
-	@RequireRole(RoleNames.ADMINISTRATOR)
+	@RequireRole(RoleNames.MANAGER)
 	public SensorSimulator createSimulator(@Valid @RequestBody CreateSimulator request) {
 		return service.createSimulator(request);
 	}

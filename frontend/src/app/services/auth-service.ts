@@ -12,11 +12,12 @@ export class AuthService {
     private readonly router = inject(Router)
 
     /**
-     * Metodo che assicura che il signal riceva sempre un vettore, così che possa essere inizializzato correttamente
+     * Lettura del localstorage e restituzione dei ruoli in formato di  
+     * di vettore, che siano presenti o meno.  
      * @returns un vettore, indipendentemente che il localstorage non contenga i ruoli o no. 
      */
-    private readRolesFromStorage(): string[] {
-
+    public readRolesFromStorage(): string[] {
+        
         /**
          * Ricerca nel localstorage del valore associato a key:'roles'. 
          * Ora "raw" è tipizzata con: string | null
@@ -102,14 +103,18 @@ export class AuthService {
      */
     clearAuth(){
         localStorage.removeItem('token');
-        localStorage.removeItem('role');
+        localStorage.removeItem('roles');
         localStorage.removeItem('email');
         this.userRoles.set(null);
         this.userEmail.set(null);
         this.router.navigate(['/'])
     }
 
-
+    /**
+     * Verifica se il token JWT è presente nel localstorage, quindi se l'utente è autenticato correttamente ed ha ricevuto il token.
+     * @returns true se l'utente è autenticato
+     * @returns false se l'utente non ha ancora ricevuto il token, ovvero perché la fase di autenticazione non è andata a buon fine 
+     */
     checkToken(){
         if(!(localStorage.getItem('token') == null)){
             return true;
@@ -117,17 +122,4 @@ export class AuthService {
             return false;
         }
     }
-
-    /**
-     * Controlla l'esistenza dei ruoli dell'utente attualmente autenticato dentro il localstorage, e se è presente, 
-     * lo restituisce 
-     */
-    checkRole(){
-        if(!(localStorage.getItem('roles') == null)){
-            return localStorage.getItem('roles')
-        } else {
-            return false
-        }
-    }
-
 }

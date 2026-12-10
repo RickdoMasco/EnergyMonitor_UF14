@@ -10,7 +10,7 @@ export const loginGuard: CanActivateFn = (
         const authService = inject(AuthService);
         const router = inject(Router);
 
-        if (authService.checkToken() == true){    
+        if (authService.checkToken()){    
             return true;
         } else {
             return router.navigate(['/'])

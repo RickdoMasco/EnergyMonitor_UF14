@@ -9,10 +9,13 @@ export const permissionGuard: CanActivateFn = (route, state) => {
     /**
      * controllo se l'utente può visitare: /add-new-user
      */
+
+    
     if(state.url == "/add-new-user"){
-        if(authService.checkRole() == "Administrator"){
+        if(authService.readRolesFromStorage().includes('Administrator')){
             return true
-        } else {
+        }
+        else {
             return router.navigate(['/home'])
         }
     }
@@ -20,10 +23,11 @@ export const permissionGuard: CanActivateFn = (route, state) => {
     /**
      * controllo se l'utente può visitare: /active-sensors o /dashboard
      */
-    if(state.url == "/active-sensors" || state.url == "/dashboard"){ 
-        if(authService.checkRole() == "Administrator" || authService.checkRole() == "Manger" || authService.checkRole() == "Operator"){
+    if(state.url == "/active-sensors" || state.url == "/dashboard"){
+        if(authService.readRolesFromStorage().includes('Administrator') || authService.readRolesFromStorage().includes('Manger') || authService.readRolesFromStorage().includes('Operator')){
             return true
-        } else {
+        }
+        else {
             return router.navigate(['/home'])
         }
     }

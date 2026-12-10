@@ -39,7 +39,18 @@ export class homePage {
   */
   userRole = this.authService.userRoles;
   
-  checkUserRole = this.authService.checkRole();
+  checkUserRole(roleToMatch: string){
+    if(!(this.authService.readRolesFromStorage().includes(roleToMatch))){
+      return false
+    } else{
+      return true
+    }
+    
+  }
+  
+  
+  
+
 
   /**
    * Writable signal per l'UI
