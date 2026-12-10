@@ -290,7 +290,8 @@ per ultima (`id` maggiore). Ruolo previsto con l'RBAC: Operatore energetico.
 ### Autore delle modifiche: header `X-Autore`
 
 Le richieste che modificano una configurazione (edifici, gruppi, assegnazione
-e attivazione dei dispositivi, soglie) accettano l'header facoltativo
+e attivazione dei dispositivi, soglie, presa visione delle anomalie)
+accettano l'header facoltativo
 `X-Autore` con il nome di chi fa la modifica. Il valore finisce nel registro
 delle modifiche ([`GET /api/audit`](#get-apiaudit)); se manca, l'autore è
 `anonimo`. È una soluzione temporanea: con l'autenticazione (RBAC) l'autore
@@ -353,10 +354,189 @@ storico resta intatto e consultabile. Ruolo previsto: Amministratore.
 | `404 Not Found`             | dispositivo inesistente | `{ "errore": "simulatore non trovato: 99" }`                                    |
 | `422 Unprocessable Content` | `functioning` mancante  | `{ "errore": "...", "campi": { "functioning": "functioning è obbligatorio" } }` |
 
+### `POST /api/thresholds`
+
+Crea una soglia su una grandezza. Ruolo previsto con l'RBAC: **Responsabile**. L'autore della
+modifica arriva dall'header facoltativo `X-Autore` (senza header: `anonimo`); dopo l'RBAC sarà
+preso dal token. Ogni creazione è registrata nell'audit (`entityType=soglia`, azione `creazione`).
+
+**Corpo della richiesta**
+
+```json
+{
+    "quantity": "power",
+    "scopeType": "BUILDING",
+    "scopeId": 3,
+    "minValue": null,
+    "maxValue": 5.0,
+    "active": true
+}
+```
+
+| Campo       | Obbligatorio | Regola                                                                                                      |
+| ----------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `quantity`  | sì           | max 100 caratteri; salvata in minuscolo e senza spazi ai lati (`" Power "` → `"power"`)                     |
+| `scopeType` | sì           | `ALL` (tutti i dispositivi), `BUILDING` (edificio), `DEVICE` (dispositivo)                                  |
+| `scopeId`   | dipende      | id dell'edificio (`BUILDING`) o del dispositivo (`DEVICE`), obbligatorio; deve essere **assente** con `ALL` |
+| `minValue`  | almeno uno   | numero finito; se presenti entrambi, `minValue < maxValue`                                                  |
+| `maxValue`  | almeno uno   | numero finito                                                                                               |
+| `active`    | no           | assente o `null` = `true`                                                                                   |
+
+Una misura **supera** la soglia se il valore è strettamente minore di `minValue` o strettamente
+maggiore di `maxValue`; un valore uguale al limite non è un superamento
+([domande-cliente.md](./domande-cliente.md), domanda 6).
+
+**Risposte**
+
+| Status                       | Quando                                                               | Corpo (esempio)                                                                                                                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `201 Created`                | soglia creata                                                        | `{ "id": 1, "quantity": "power", "scopeType": "BUILDING", "scopeId": 3, "minValue": null, "maxValue": 5.0, "active": true, "createdAt": "2026-12-03T09:00:00Z", "updatedAt": "2026-12-03T09:00:00Z" }` |
+| `400 Bad Request`            | limiti o ambito incoerenti, `scopeType` sconosciuto, JSON non valido | `{ "errore": "minValue deve essere minore di maxValue" }`                                                                                                                                              |
+| `422 Unprocessable Content`  | `quantity` o `scopeType` mancanti/troppo lunghi                      | `{ "errore": "richiesta non valida: ...", "campi": { "quantity": "quantity è obbligatorio" } }`                                                                                                        |
+| `422 Unprocessable Content`  | `scopeId` di un edificio o dispositivo inesistente                   | `{ "errore": "edificio non trovato: 99" }`                                                                                                                                                             |
+| `415 Unsupported Media Type` | il Content-Type non è JSON                                           | `{ "errore": "Content-Type deve essere application/json" }`                                                                                                                                            |
+
+Messaggi `400` possibili: `indicare almeno uno tra minValue e maxValue`,
+`minValue deve essere un numero finito`, `maxValue deve essere un numero finito`,
+`minValue deve essere minore di maxValue`, `scopeId è obbligatorio per l'ambito BUILDING`
+(o `DEVICE`), `scopeId non va indicato per l'ambito ALL`.
+
+### `PUT /api/thresholds/{id}`
+
+Modifica una soglia: stesso corpo e stesse regole di `POST`. Ruolo previsto: **Responsabile**.
+Non esiste `DELETE`: una soglia si disattiva con `"active": false` e resta nello storico.
+Ogni modifica è registrata nell'audit (azione `modifica`) con valore prima e dopo, per esempio
+`grandezza=power, ambito=BUILDING 3, min=null, max=5.0, attiva=true`.
+
+| Status                      | Quando                                 | Corpo (esempio)                                            |
+| --------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| `200 OK`                    | soglia aggiornata                      | come `201` di `POST`, con `updatedAt` aggiornato           |
+| `400 Bad Request`           | come `POST`                            | `{ "errore": "scopeId non va indicato per l'ambito ALL" }` |
+| `404 Not Found`             | `id` inesistente                       | `{ "errore": "soglia non trovata: 99" }`                   |
+| `422 Unprocessable Content` | campi mancanti o `scopeId` inesistente | `{ "errore": "dispositivo non trovato: 99" }`              |
+
+### `GET /api/thresholds`
+
+Elenca le soglie ordinate per `id`. Parametro facoltativo `active` (`true`/`false`) per vedere
+solo le soglie attive o disattivate. Ruolo previsto: **Operatore energetico** (consultazione).
+
+| Status   | Quando                           | Corpo (esempio)                                                                                                                   |
+| -------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `200 OK` | elenco disponibile (anche vuoto) | `[{ "id": 1, "quantity": "power", "scopeType": "ALL", "scopeId": null, "minValue": 1.0, "maxValue": 8.0, "active": false, ... }]` |
+
+### `GET /api/thresholds/{id}`
+
+Restituisce una soglia. Ruolo previsto: **Operatore energetico**.
+
+| Status          | Quando           | Corpo (esempio)                          |
+| --------------- | ---------------- | ---------------------------------------- |
+| `200 OK`        | soglia trovata   | come `201` di `POST`                     |
+| `404 Not Found` | `id` inesistente | `{ "errore": "soglia non trovata: 99" }` |
+
+Lo storico delle modifiche si consulta con `GET /api/audit?entityType=soglia`.
+
+### Anomalie: generazione automatica
+
+Ogni misura **accettata** da `POST /api/measurements` viene confrontata, nella
+stessa transazione dell'acquisizione, con le soglie **attive** che valgono per
+lei (stessa grandezza; ambito `ALL`, oppure `DEVICE` del dispositivo, oppure
+`BUILDING` dell'edificio a cui il dispositivo è assegnato). Per ogni soglia
+violata nasce un'anomalia collegata alla misura e alla soglia: una misura può
+quindi generare più anomalie. Una soglia è violata se il valore è
+**strettamente** minore del minimo o **strettamente** maggiore del massimo; un
+valore uguale al limite non genera anomalie. La misura originale non viene mai
+modificata e la risposta di `POST /api/measurements` resta la stessa.
+
+Esempio: con la soglia
+`{ "quantity": "power", "scopeType": "ALL", "maxValue": 5 }` (id 7), la misura
+
+```json
+{
+    "simulatorId": 3,
+    "quantity": "power",
+    "value": 7.5,
+    "unit": "kW",
+    "measuredAt": "2026-12-03T08:01:00Z"
+}
+```
+
+viene salvata (`201`) e genera l'anomalia:
+
+```json
+{
+    "id": 12,
+    "measurementId": 40,
+    "simulatorId": 3,
+    "buildingId": 1,
+    "thresholdId": 7,
+    "quantity": "power",
+    "measuredValue": 7.5,
+    "unit": "kW",
+    "limitValue": 5.0,
+    "type": "ABOVE_MAX",
+    "occurredAt": "2026-12-03T08:01:00Z",
+    "createdAt": "2026-12-03T08:01:02Z",
+    "acknowledged": false,
+    "acknowledgedBy": null,
+    "acknowledgedAt": null
+}
+```
+
+`type` vale `ABOVE_MAX` (sopra il massimo) o `BELOW_MIN` (sotto il minimo);
+`limitValue` è il limite superato, copiato al momento della generazione (se la
+soglia viene modificata dopo, l'anomalia mostra ancora il limite originale).
+`occurredAt` è l'istante della misura, `createdAt` quello di generazione.
+`buildingId` è l'edificio a cui il dispositivo è assegnato al momento della
+consultazione (`null` se non assegnato). Il backend scrive nel log
+`anomalia generata id=... simulatorId=... grandezza=... valore=... limite=...`.
+
+### `GET /api/anomalies`
+
+Elenca le anomalie dalla più recente (`occurredAt` decrescente). Ruolo
+previsto con l'RBAC: Operatore energetico.
+
+| Parametro     | Obbligatorio | Significato                                                                        |
+| ------------- | ------------ | ---------------------------------------------------------------------------------- |
+| `status`      | no           | `open` (da gestire), `acknowledged` (prese in visione), `all` (predefinito)        |
+| `simulatorId` | no           | solo le anomalie di un dispositivo                                                 |
+| `buildingId`  | no           | solo le anomalie dei dispositivi assegnati a un edificio                           |
+| `from`, `to`  | no           | intervallo su `occurredAt`, ISO-8601 (es. `2026-12-03T08:00:00Z`), estremi inclusi |
+
+| Status                      | Quando                                         | Corpo (esempio)                                                      |
+| --------------------------- | ---------------------------------------------- | -------------------------------------------------------------------- |
+| `200 OK`                    | sempre, anche senza risultati                  | `[ { "id": 12, "type": "ABOVE_MAX", ... } ]`                         |
+| `400 Bad Request`           | `status` non valido o `from` successivo a `to` | `{ "errore": "status deve essere uno tra open, acknowledged, all" }` |
+| `422 Unprocessable Content` | dispositivo o edificio inesistente             | `{ "errore": "edificio non trovato: 99" }`                           |
+
+### `GET /api/anomalies/{id}`
+
+Una singola anomalia. Ruolo previsto: Operatore energetico.
+
+| Status          | Quando               | Corpo (esempio)                            |
+| --------------- | -------------------- | ------------------------------------------ |
+| `200 OK`        | anomalia trovata     | anomalia come nell'esempio sopra           |
+| `404 Not Found` | anomalia inesistente | `{ "errore": "anomalia non trovata: 99" }` |
+
+### `POST /api/anomalies/{id}/acknowledgement`
+
+Registra la **presa visione** di un'anomalia. Nessun corpo; l'autore arriva
+dall'header facoltativo `X-Autore` (se manca: `anonimo`), l'istante è quello
+del server. La misura e la soglia collegate non vengono modificate. La presa
+visione compare nel registro delle modifiche (`GET /api/audit?entityType=anomalia`,
+azione `presa visione`, prima `presa in visione=no`, dopo `presa in visione=sì`).
+Ruolo previsto: Operatore energetico; con l'RBAC l'autore sarà l'utente del token.
+
+| Status          | Quando                        | Corpo (esempio)                                                                                                     |
+| --------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `200 OK`        | presa visione registrata      | anomalia con `"acknowledged": true`, `"acknowledgedBy": "giulia.verdi"`, `"acknowledgedAt": "2026-12-03T09:00:00Z"` |
+| `404 Not Found` | anomalia inesistente          | `{ "errore": "anomalia non trovata: 99" }`                                                                          |
+| `409 Conflict`  | anomalia già presa in visione | `{ "errore": "anomalia già presa in visione da giulia.verdi il 2026-12-03T09:00:00Z" }`                             |
+
 ### `GET /api/audit`
 
 Registro delle modifiche alle configurazioni, dalla più recente. Filtro
-facoltativo `entityType` (`edificio`, `gruppo`, `dispositivo`, `soglia`).
+facoltativo `entityType` (`edificio`, `gruppo`, `dispositivo`, `soglia`,
+`anomalia`).
 Ruolo previsto: Amministratore.
 
 ```json
@@ -401,6 +581,17 @@ Ogni modifica è scritta anche nel log del backend
 > ultimi valori, errori `400`/`422`) e
 > [MeasurementQueryServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/MeasurementQueryServiceTests.java)
 > (validazioni).
+>
+> `/api/thresholds` →
+> [ThresholdApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/ThresholdApiTests.java)
+> e [ThresholdServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/ThresholdServiceTests.java):
+> creazione, lettura, modifica e disattivazione, limiti e ambito non validi (`400`), campi
+> mancanti e riferimenti inesistenti (`422`), soglia inesistente (`404`), audit con autore e
+> valori prima/dopo, semantica del superamento e soglie applicabili a una misura.
+>
+> Anomalie e presa visione →
+> [AnomalyApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/AnomalyApiTests.java)
+> e [AnomalyServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/AnomalyServiceTests.java).
 >
 > Filtro di mascheramento →
 > [SensitiveDataMaskingConverterTests.java](../backend/src/test/java/it/energymonitor/backend/logging/SensitiveDataMaskingConverterTests.java).

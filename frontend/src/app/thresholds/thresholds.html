@@ -1,0 +1,145 @@
+<main class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Configurazione</p>
+      <h1>Soglie</h1>
+      <p class="subtitle">
+        Imposta i limiti per grandezza, su tutti i dispositivi, su un edificio o su un dispositivo.
+      </p>
+    </div>
+    <a class="back-link" routerLink="/">← Home</a>
+  </header>
+
+  @if (error()) {
+    <p class="message error">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="message success">{{ success() }}</p>
+  }
+
+  <section class="card">
+    <h2>Chi sta modificando</h2>
+    <div class="form-row">
+      <label>
+        Autore (registrato nell'audit)
+        <input [(ngModel)]="author" (change)="saveAuthor()" placeholder="es. mario.rossi" />
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Nuova soglia</h2>
+    <form class="form-row" (ngSubmit)="createThreshold()">
+      <label>
+        Grandezza
+        <select name="quantity" [(ngModel)]="newQuantity">
+          @for (quantity of quantities; track quantity.name) {
+            <option [ngValue]="quantity.name">{{ quantity.label }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Ambito
+        <select name="scopeType" [(ngModel)]="newScopeType" (ngModelChange)="changeScopeType()">
+          @for (scope of scopes; track scope.value) {
+            <option [ngValue]="scope.value">{{ scope.label }}</option>
+          }
+        </select>
+      </label>
+      @if (newScopeType === 'BUILDING') {
+        <label>
+          Edificio
+          <select name="scopeBuilding" [(ngModel)]="newScopeId">
+            <option [ngValue]="null">—</option>
+            @for (building of buildings(); track building.id) {
+              <option [ngValue]="building.id">{{ building.name }}</option>
+            }
+          </select>
+        </label>
+      }
+      @if (newScopeType === 'DEVICE') {
+        <label>
+          Dispositivo
+          <select name="scopeDevice" [(ngModel)]="newScopeId">
+            <option [ngValue]="null">—</option>
+            @for (device of devices(); track device.id) {
+              <option [ngValue]="device.id">{{ device.ipAddress }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label>
+        Minimo
+        <input name="minValue" type="number" step="any" [(ngModel)]="newMinValue" />
+      </label>
+      <label>
+        Massimo
+        <input name="maxValue" type="number" step="any" [(ngModel)]="newMaxValue" />
+      </label>
+      <button type="submit">Aggiungi soglia</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Soglie configurate</h2>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Grandezza</th>
+            <th>Ambito</th>
+            <th>Minimo</th>
+            <th>Massimo</th>
+            <th>Stato</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.threshold.id) {
+            <tr>
+              <td class="mono">{{ row.threshold.id }}</td>
+              <td class="mono">{{ row.threshold.quantity }}</td>
+              <td>{{ scopeLabel(row.threshold) }}</td>
+              <td>
+                <input
+                  type="number"
+                  step="any"
+                  [(ngModel)]="row.minValue"
+                  [attr.aria-label]="'Minimo soglia ' + row.threshold.id"
+                />
+              </td>
+              <td>
+                <input
+                  type="number"
+                  step="any"
+                  [(ngModel)]="row.maxValue"
+                  [attr.aria-label]="'Massimo soglia ' + row.threshold.id"
+                />
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.ok]="row.threshold.active"
+                  [class.ko]="!row.threshold.active"
+                >
+                  {{ row.threshold.active ? 'attiva' : 'disattivata' }}
+                </span>
+              </td>
+              <td>
+                <button type="button" (click)="saveLimits(row)">Salva</button>
+                <button type="button" class="secondary" (click)="toggleActive(row)">
+                  {{ row.threshold.active ? 'Disattiva' : 'Attiva' }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty">Nessuna soglia configurata</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>

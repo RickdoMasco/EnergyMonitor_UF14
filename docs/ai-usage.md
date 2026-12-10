@@ -276,6 +276,68 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
   misure più recenti, un valore per coppia, 400/422) è coperto da test che passano sul
   database reale; l'architettura a strati resta invariata e non ci sono dipendenze nuove.
 
+### Caso 7 — Soglie configurabili per grandezza e ambito con audit
+
+- **Dove**: `backend/.../persistence/entity/ThresholdEntity.java`, `domain/ThresholdScope.java`,
+  `domain/Threshold.java`, `api/ThresholdRequests.java`, `api/ThresholdController.java`,
+  `service/ThresholdService.java`, `persistence/repository/ThresholdRepository.java`, test
+  `ThresholdServiceTests` e `ThresholdApiTests`, pagina `frontend/src/app/thresholds/`.
+
+- **Chiesto**: "Implementa la configurazione di soglie per grandezza con ambito tutti i
+  dispositivi, edificio o dispositivo, con validazione lato server dei limiti, audit di creazione e
+  modifica con valori prima/dopo, un metodo che trovi le soglie applicabili a una misura per il
+  pacchetto anomalie e una pagina Angular per gestirle."
+
+- **Ottenuto**: tabella `thresholds` e API `POST`/`PUT`/`GET /api/thresholds` senza `DELETE`
+  (si disattiva), validazioni con messaggi in italiano, audit tramite `AuditService`,
+  `findApplicable` e `isViolated` con semantica del superamento documentata nel javadoc, pagina
+  `/soglie` con creazione, modifica rapida dei limiti e attiva/disattiva.
+
+- **Verificato**: `./gradlew check` con 14 unit test nuovi (validazioni, audit, semantica del
+  superamento con valore uguale al limite, soglie applicabili con dispositivo senza edificio) e 5
+  test di integrazione su PostgreSQL (400/404/422, audit con autore dall'header); `npx ng test
+--watch=false` con 6 test nuovi della pagina, tra cui quello che verifica che il messaggio
+  d'errore del backend venga mostrato.
+
+- **Esito**: tenuto. Decisa dal team la semantica "uguale al limite = non violata" e l'ambito
+  `ALL`, in attesa del cliente (domanda 6).
+
+- **Perché**: i test coprono ogni regola richiesta; la scelta sui limiti è isolata in
+  `ThresholdService.isViolated`, quindi cambiarla dopo la risposta del cliente tocca un solo metodo
+  e i suoi test.
+
+### Caso 8 — Anomalie generate al superamento delle soglie e presa visione
+
+- **Dove**: `backend/.../service/AnomalyService.java`, `api/AnomalyController.java`,
+  `persistence/entity/AnomalyEntity.java`, `domain/Anomaly.java`,
+  `domain/AnomalyType.java`; una riga in `service/BackendService.createMeasurement`;
+  pagina Angular `frontend/src/app/anomalies/`.
+
+- **Chiesto**: all'assistente AI (Claude) di generare un'anomalia quando una
+  misura supera una soglia, collegata a misura e soglia (RF6), e di permettere
+  la presa visione senza modificare la misura (RF7), riusando la semantica del
+  superamento già definita in `ThresholdService` e toccando `BackendService`
+  solo con la chiamata alla valutazione.
+
+- **Ottenuto**: valutazione nella stessa transazione dell'acquisizione con
+  `ThresholdService.findApplicable` e `isViolated`; un'anomalia per soglia
+  violata con limite e valori copiati; presa visione con autore normalizzato,
+  istante dal bean `Clock`, 409 alla seconda richiesta e traccia nell'audit.
+
+- **Verificato**: `gradlew check` verde (unit `AnomalyServiceTests`,
+  `BackendServiceTests`; integrazione `AnomalyApiTests` su PostgreSQL, con
+  misura 3 senza anomalia e misura 7.5 con anomalia `ABOVE_MAX` e valore della
+  misura invariato), test frontend `anomalies.spec.ts`. La nuova tabella ha
+  chiavi esterne verso misure e soglie: le classi di integrazione esistenti
+  che svuotano quelle tabelle sono state aggiornate per svuotare prima le anomalie.
+
+- **Esito**: tenuto. Il 409 riusa il gestore di `DuplicateResourceException`
+  con una sottoclasse dedicata invece di aggiungere un gestore nuovo.
+
+- **Perché**: copre "generazione di eventi quando una soglia viene superata",
+  "consultazione e presa visione delle anomalie" e il criterio di accettazione
+  "il superamento di una soglia genera un'anomalia visibile".
+
 ## Log dei test generati
 
 | Test                                              | Tipo          | Verificato come                                                                                        | Esito  | Perché                                                       |

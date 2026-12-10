@@ -1,0 +1,87 @@
+<main class="page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Monitoraggio</p>
+      <h1>Anomalie</h1>
+      <p class="subtitle">Superamenti delle soglie da consultare e prendere in visione.</p>
+    </div>
+    <a class="back-link" routerLink="/">← Home</a>
+  </header>
+
+  @if (error()) {
+    <p class="message error">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="message success">{{ success() }}</p>
+  }
+
+  <section class="card">
+    <h2>Chi prende visione</h2>
+    <div class="form-row">
+      <label>
+        Autore (registrato nell'audit)
+        <input [(ngModel)]="author" (change)="saveAuthor()" placeholder="es. mario.rossi" />
+      </label>
+      <label>
+        Stato
+        <select [(ngModel)]="status" (ngModelChange)="load()">
+          @for (option of statusOptions; track option.value) {
+            <option [ngValue]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Elenco</h2>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Quando</th>
+            <th>Dispositivo</th>
+            <th>Grandezza</th>
+            <th>Valore misurato</th>
+            <th>Limite superato</th>
+            <th>Stato</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (anomaly of anomalies(); track anomaly.id) {
+            <tr>
+              <td>{{ anomaly.occurredAt | date: 'short' }}</td>
+              <td class="mono">{{ anomaly.simulatorId }}</td>
+              <td>{{ anomaly.quantity }}</td>
+              <td class="mono">{{ anomaly.measuredValue }} {{ anomaly.unit }}</td>
+              <td>
+                <span class="mono">{{ anomaly.limitValue }} {{ anomaly.unit }}</span>
+                ({{ typeLabel(anomaly.type) }})
+              </td>
+              <td>
+                @if (anomaly.acknowledged) {
+                  <span class="badge ok">
+                    presa in visione da {{ anomaly.acknowledgedBy }} il
+                    {{ anomaly.acknowledgedAt | date: 'short' }}
+                  </span>
+                } @else {
+                  <span class="badge ko">da gestire</span>
+                }
+              </td>
+              <td>
+                @if (!anomaly.acknowledged) {
+                  <button type="button" (click)="acknowledge(anomaly)">Prendi visione</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty">Nessuna anomalia</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>

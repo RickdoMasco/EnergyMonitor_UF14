@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.AuditLogRepository;
 import it.energymonitor.backend.persistence.repository.BuildingRepository;
 import it.energymonitor.backend.persistence.repository.DeviceGroupRepository;
@@ -33,6 +34,9 @@ class BuildingApiTests {
 	private MockMvc mvc;
 
 	@Autowired
+	private AnomalyRepository anomalyRepository;
+
+	@Autowired
 	private MeasurementRepository measurementRepository;
 
 	@Autowired
@@ -50,6 +54,7 @@ class BuildingApiTests {
 	@BeforeEach
 	@AfterEach
 	void clearDatabase() {
+		anomalyRepository.deleteAll();
 		measurementRepository.deleteAll();
 		simulatorRepository.deleteAll();
 		buildingRepository.deleteAll();
