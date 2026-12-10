@@ -52,6 +52,7 @@ Per garantire la qualità del codice, il processo di sviluppo e revisione segue 
 - **Uso dei Template:** Ogni Issue e Pull Request deve essere creata utilizzando il template ufficiale del repository.
 - **Prerequisito per la Review:** Prima di togliere lo stato di Draft e richiedere la review visiva, lo sviluppatore deve
   assicurarsi che il codice sia formattato localmente con Prettier e di non aver tralasciato magic values o codice commentato.
+  La CI lo ricontrolla con `npx prettier --check .` dalla cartella principale; i file esclusi sono in `.prettierignore`.
 
 Per evitare dubbi:
 

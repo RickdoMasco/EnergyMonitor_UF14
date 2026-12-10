@@ -16,8 +16,8 @@ cluster, nel container Docker Compose sull'host, con un database dedicato
 
 | Componente               | Dove                                | Immagine / porta                |
 | ------------------------ | ----------------------------------- | ------------------------------- |
-| Backend Spring Boot      | Deployment `energymonitor-backend`  | `energymonitor-backend:0.3.0`   |
-| Frontend Angular (Nginx) | Deployment `energymonitor-frontend` | `energymonitor-frontend:0.1.0`  |
+| Backend Spring Boot      | Deployment `energymonitor-backend`  | `energymonitor-backend:1.1.0`   |
+| Frontend Angular (Nginx) | Deployment `energymonitor-frontend` | `energymonitor-frontend:1.1.0`  |
 | PostgreSQL               | Docker Compose, fuori dal cluster   | 5433 host / 5432 container      |
 | Ingress NGINX            | namespace `ingress-nginx`           | 443 (HTTPS), 80 rediretto a 443 |
 

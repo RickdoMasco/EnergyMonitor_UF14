@@ -10,7 +10,7 @@
 |              | _Emanuele Rossi -- "Backend developer e DevOps"_     |
 |              | _Sebastiano Dalpez -- "Full Stack developer"_        |
 | **Data**     | _30/09/2026_                                         |
-| **Versione** | _v0.1_                                               |
+| **Versione** | _v1.1.0_                                             |
 
 ## Cosa fa questo progetto
 
@@ -42,8 +42,9 @@ sono descritti in [`docs/architecture-v1.md`](./docs/architecture-v1.md).
 
 ## Avvio
 
-Prerequisiti: JDK 21, Node.js con npm. Per il database locale con Docker serve
-Docker Desktop in modalità **Linux containers**; in alternativa va bene
+Prerequisiti: JDK 21, Node.js 24 LTS con npm (la stessa versione di Docker e
+CI; con Node 25 npm stampa avvisi `EBADENGINE`). Per il database locale con
+Docker serve Docker Desktop in modalità **Linux containers**; in alternativa va bene
 un'istanza PostgreSQL già disponibile.
 
 Ogni ambiente ha la sua guida. Parti da qui e apri quella che ti serve:
