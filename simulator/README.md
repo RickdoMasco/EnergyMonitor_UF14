@@ -36,11 +36,20 @@ l'umidità) più un piccolo rumore casuale. Restano sempre tra `min` e `max` e h
 ## Configurazione
 
 Le configurazioni dei dispositivi sono **esterne al codice**, in un file JSON. Crea la copia
-locale partendo dall'esempio:
+locale partendo dall'esempio.
+
+Windows (PowerShell):
 
 ```powershell
 cd simulator
 Copy-Item devices.example.json devices.json
+```
+
+macOS e Linux:
+
+```bash
+cd simulator
+cp devices.example.json devices.json
 ```
 
 | Campo                | Significato                                                  | Esempio                 |
@@ -77,12 +86,22 @@ simulatore si ferma con l'elenco degli errori.
 ### DEV (backend in locale)
 
 Avvia il backend come descritto in [backend/README.md](../backend/README.md) (`bootRun`, porta
-`8080`), poi in un altro terminale:
+`8080`), poi in un altro terminale.
+
+Windows (PowerShell):
 
 ```powershell
 cd simulator
 Copy-Item devices.example.json devices.json   # solo la prima volta
 node simulator.js --history 7                 # storico di una settimana, poi invio continuo
+```
+
+macOS e Linux:
+
+```bash
+cd simulator
+cp devices.example.json devices.json   # solo la prima volta
+node simulator.js --history 7          # storico di una settimana, poi invio continuo
 ```
 
 In `devices.json` lascia `"apiUrl": "http://localhost:8080"`.
@@ -91,7 +110,9 @@ In `devices.json` lascia `"apiUrl": "http://localhost:8080"`.
 
 In `devices.json` imposta `"apiUrl": "https://energymonitor.local:8443"`. L'Ingress di
 laboratorio usa un **certificato self-signed**, che Node.js rifiuta. Solo in laboratorio, e solo
-nel terminale in cui lanci il simulatore, disattiva il controllo del certificato:
+nel terminale in cui lanci il simulatore, disattiva il controllo del certificato.
+
+Windows (PowerShell):
 
 ```powershell
 cd simulator
@@ -99,9 +120,16 @@ $env:NODE_TLS_REJECT_UNAUTHORIZED = "0"
 node simulator.js --history 7
 ```
 
-> Questa impostazione serve **solo per il certificato di prova** e vale per la sessione di
-> PowerShell corrente: Node.js stampa un avviso, è normale. Non usarla mai verso un server con
-> un certificato reale. Per ripristinare il controllo:
+macOS e Linux (la variabile vale solo per questo comando):
+
+```bash
+cd simulator
+NODE_TLS_REJECT_UNAUTHORIZED=0 node simulator.js --history 7
+```
+
+> Questa impostazione serve **solo per il certificato di prova**: Node.js stampa un avviso, è
+> normale. Non usarla mai verso un server con un certificato reale. In PowerShell vale per tutta
+> la sessione corrente; per ripristinare il controllo:
 > `Remove-Item Env:NODE_TLS_REJECT_UNAUTHORIZED`.
 
 ## Opzioni
@@ -116,9 +144,9 @@ node simulator.js [--config <file>] [--history <giorni>] [--once]
 | `--history <giorni>` | nessuno storico | prima invia lo storico degli ultimi N giorni, poi stampa il riepilogo        |
 | `--once`             | disattivo       | non avvia l'invio periodico (utile con `--history` per caricare solo i dati) |
 
-Esempi:
+Esempi (stessi comandi su tutti i sistemi):
 
-```powershell
+```
 node simulator.js                                  # solo invio in tempo reale
 node simulator.js --history 30 --once              # carica un mese di dati e termina
 node simulator.js --config lab.json --history 7    # altra configurazione
@@ -145,10 +173,19 @@ raccolti e non blocca gli altri dispositivi. Anche un errore su un dispositivo d
 
 ## Autenticazione: `SIMULATOR_TOKEN`
 
-Quando il backend richiederà l'autenticazione per la gestione dei dispositivi, imposta un token:
+Quando il backend richiederà l'autenticazione per la gestione dei dispositivi, imposta un token.
+
+Windows (PowerShell):
 
 ```powershell
 $env:SIMULATOR_TOKEN = "<token>"
+node simulator.js
+```
+
+macOS e Linux:
+
+```bash
+export SIMULATOR_TOKEN="<token>"
 node simulator.js
 ```
 
@@ -173,7 +210,9 @@ nel log e il simulatore riprende da solo quando il backend torna disponibile.
 
 ## Test
 
-```powershell
+Stessi comandi su tutti i sistemi:
+
+```
 cd simulator
 node --test        # oppure: npm test
 ```

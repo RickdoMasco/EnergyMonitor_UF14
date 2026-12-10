@@ -11,12 +11,17 @@ Dalla root del repository, crea `config.json` dal template e imposta la chiave
 PrimeNG nel campo `license` (vedi [README principale](../README.md)):
 
 ```powershell
-Copy-Item config.json.example config.json
+Copy-Item config.json.example config.json   # Windows (PowerShell)
 ```
 
-Poi, dalla cartella `frontend`, installa le dipendenze e avvia l'applicazione:
+```bash
+cp config.json.example config.json          # macOS e Linux
+```
 
-```powershell
+Poi, dalla cartella `frontend`, installa le dipendenze e avvia l'applicazione
+(stessi comandi su Windows, macOS e Linux):
+
+```
 npm ci
 npm start
 ```
@@ -28,9 +33,9 @@ già avviato. `config.json` e il file generato sono esclusi da Git.
 
 ## Build e test
 
-Dalla cartella `frontend`:
+Dalla cartella `frontend` (stessi comandi su tutti i sistemi):
 
-```powershell
+```
 npm run build
 npm test
 ```

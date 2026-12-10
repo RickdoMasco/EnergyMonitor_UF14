@@ -39,7 +39,7 @@ function readConfig(path) {
     } catch {
         throw new SimulatorError(
             `file di configurazione non trovato: ${path}\n` +
-                "Crealo partendo dall'esempio: Copy-Item devices.example.json devices.json"
+                "Crealo copiando l'esempio devices.example.json in devices.json (vedi simulator/README.md)"
         );
     }
     let config;

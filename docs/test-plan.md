@@ -199,7 +199,7 @@ I casi che falliscono per mancanza di autenticazione (UC7 #1, UC8 #1) non hanno 
   MockMvc su PostgreSQL 17 reale avviato da Testcontainers
   (`MeasurementApiTests`, `PlatformHealthTests`).
 
-Si eseguono con `.\backend\gradlew.bat -p backend check` e girano a ogni PR
+Si eseguono con `.\backend\gradlew.bat -p backend check` (macOS e Linux: `./backend/gradlew -p backend check`) e girano a ogni PR
 nella pipeline CI (`.github/workflows/ci.yml`). Ultima esecuzione completa
 01/12/2026: 31/31 (15 unit, 16 integrazione).
 
