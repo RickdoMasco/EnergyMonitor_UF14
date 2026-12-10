@@ -20,3 +20,14 @@ export interface Anomaly {
   acknowledgedBy: string | null;
   acknowledgedAt: string | null;
 }
+
+/** Fonte della spiegazione restituita da `GET /api/anomalies/{id}/explanation`. */
+export type ExplanationSource = 'regole' | 'ai';
+
+export interface AnomalyExplanation {
+  anomalyId: number;
+  text: string;
+  source: ExplanationSource;
+  model: string | null;
+  generatedAt: string;
+}

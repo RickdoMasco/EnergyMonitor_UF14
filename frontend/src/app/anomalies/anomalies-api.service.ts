@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Anomaly, AnomalyStatus } from '../interfaces/anomaly.interface';
+import { Anomaly, AnomalyExplanation, AnomalyStatus } from '../interfaces/anomaly.interface';
 import { AuthorService } from '../shared/author.service';
 
 @Injectable({ providedIn: 'root' })
@@ -11,6 +11,10 @@ export class AnomaliesApiService {
 
   getAnomalies(status: AnomalyStatus): Observable<Anomaly[]> {
     return this.http.get<Anomaly[]>('/api/anomalies', { params: { status } });
+  }
+
+  explain(id: number): Observable<AnomalyExplanation> {
+    return this.http.get<AnomalyExplanation>(`/api/anomalies/${id}/explanation`);
   }
 
   acknowledge(id: number): Observable<Anomaly> {

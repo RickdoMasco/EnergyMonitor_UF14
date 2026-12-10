@@ -5,7 +5,21 @@ import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AnomaliesApiService } from './anomalies-api.service';
 import { AuthorService } from '../shared/author.service';
-import { Anomaly, AnomalyStatus, AnomalyType } from '../interfaces/anomaly.interface';
+import {
+  Anomaly,
+  AnomalyExplanation,
+  AnomalyStatus,
+  AnomalyType,
+} from '../interfaces/anomaly.interface';
+
+const UNAVAILABLE = 'Il servizio API non risponde. Riprova più tardi.';
+
+/** Stato della spiegazione mostrata sotto una riga. */
+export interface ExplanationState {
+  loading: boolean;
+  explanation: AnomalyExplanation | null;
+  error: string | null;
+}
 
 const TYPE_LABELS: Record<AnomalyType, string> = {
   ABOVE_MAX: 'sopra il massimo',
@@ -32,6 +46,7 @@ export class Anomalies implements OnInit {
   readonly anomalies = signal<Anomaly[]>([]);
   readonly error = signal<string | null>(null);
   readonly success = signal<string | null>(null);
+  readonly explanations = signal<Record<number, ExplanationState>>({});
 
   author = this.authorService.author();
   status: AnomalyStatus = 'open';
@@ -63,12 +78,41 @@ export class Anomalies implements OnInit {
     });
   }
 
+  /** Chiede la spiegazione dell'anomalia e la mostra sotto la riga; non modifica i dati. */
+  explain(anomaly: Anomaly): void {
+    this.setExplanation(anomaly.id, { loading: true, explanation: null, error: null });
+    this.api.explain(anomaly.id).subscribe({
+      next: (explanation) =>
+        this.setExplanation(anomaly.id, { loading: false, explanation, error: null }),
+      error: (err: HttpErrorResponse) =>
+        this.setExplanation(anomaly.id, {
+          loading: false,
+          explanation: null,
+          error: err.error?.errore ?? UNAVAILABLE,
+        }),
+    });
+  }
+
+  explanationOf(id: number): ExplanationState | undefined {
+    return this.explanations()[id];
+  }
+
+  sourceLabel(explanation: AnomalyExplanation): string {
+    return explanation.source === 'ai'
+      ? `Spiegazione generata con AI (modello ${explanation.model})`
+      : 'Spiegazione automatica a regole';
+  }
+
   typeLabel(type: AnomalyType): string {
     return TYPE_LABELS[type];
   }
 
   private showError(err: HttpErrorResponse): void {
     this.success.set(null);
-    this.error.set(err.error?.errore ?? 'Il servizio API non risponde. Riprova più tardi.');
+    this.error.set(err.error?.errore ?? UNAVAILABLE);
+  }
+
+  private setExplanation(id: number, state: ExplanationState): void {
+    this.explanations.update((current) => ({ ...current, [id]: state }));
   }
 }

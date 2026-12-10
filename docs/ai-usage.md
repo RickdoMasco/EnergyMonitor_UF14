@@ -301,8 +301,8 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
 
 - **Verificato**: `./gradlew check` con 14 unit test nuovi (validazioni, audit, semantica del
   superamento con valore uguale al limite, soglie applicabili con dispositivo senza edificio) e 5
-  test di integrazione su PostgreSQL (400/404/422, audit con autore dall'header); `npx ng test
---watch=false` con 6 test nuovi della pagina, tra cui quello che verifica che il messaggio
+  test di integrazione su PostgreSQL (400/404/422, audit con autore dall'header);
+  `npx ng test --watch=false` con 6 test nuovi della pagina, tra cui quello che verifica che il messaggio
   d'errore del backend venga mostrato.
 
 - **Esito**: tenuto. Decisa dal team la semantica "uguale al limite = non violata" e l'ambito
@@ -375,6 +375,42 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
 - **Perché**: completa RF8 e UC3 ("vista sintetica per edificio o gruppo", "indicatori
   aggregati" del Responsabile) con il frontend già pronto; il controllo dei ruoli arriverà
   con l'RBAC.
+
+### Caso 10 — Spiegazione delle anomalie a regole con AI facoltativa
+
+- **Dove**: `backend/.../service/RuleBasedExplanationService.java`,
+  `service/AnomalyExplanationService.java`, `service/AiTextGenerator.java`,
+  `service/AnthropicTextGenerator.java`, `domain/AnomalyExplanation.java`,
+  `api/AnomalyController.java` (`GET /api/anomalies/{id}/explanation`), query in
+  `AnomalyRepository` e `MeasurementRepository`, `backend/build.gradle` e `gradle.lockfile`
+  (SDK `com.anthropic:anthropic-java:3.3.0`), test `RuleBasedExplanationServiceTests`,
+  `AnomalyExplanationServiceTests`, `AnthropicTextGeneratorTests`, `AnomalyExplanationApiTests`,
+  pagina `frontend/src/app/anomalies/`.
+
+- **Chiesto**: "Implementa RF13: una breve spiegazione di un'anomalia che non modifichi i dati né
+  sostituisca le soglie. Sempre una spiegazione a regole come fallback (Caso 0); l'AI solo se è
+  configurata una chiave, con l'SDK ufficiale, solo dati derivati nel prompt, timeout senza
+  tentativi e fallback per qualsiasi errore. Pulsante 'Spiega' nella pagina anomalie."
+
+- **Ottenuto**: spiegazione a regole come funzione pura (scostamento assoluto e %, andamento
+  con medie a metà serie e tolleranza 5%, episodio isolato o persistente, frase di chiusura);
+  generatore AI dietro un'interfaccia, client creato una sola volta e solo con la chiave; servizio
+  che legge i dati prima della chiamata AI (nessuna transazione aperta durante l'attesa) e torna
+  alle regole per errore, rifiuto o testo vuoto; pulsante "Spiega" con fonte, caricamento ed errore.
+
+- **Verificato**: `./gradlew check` con 22 unit test nuovi (12 sul testo a regole, 8 sul servizio
+  con un generatore finto, tra cui il prompt senza IP/MAC, 2 sul generatore senza chiave) e 2
+  test di integrazione senza chiave (200 `regole` con dati invariati, 404);
+  `npx ng test --watch=false` con 5 test nuovi della pagina. OSV-Scanner locale sul lockfile rigenerato: ha
+  trovato CVE in Jackson 2 e OpenTelemetry portati dall'SDK, corretti fissando le versioni.
+  Nessun test chiama l'API reale (proprietà della chiave forzata vuota nei task di test).
+
+- **Esito**: tenuto. Correzione del team: le dipendenze transitive vulnerabili, emerse solo con la
+  scansione CVE dopo la rigenerazione del lockfile.
+
+- **Perché**: il requisito vieta che l'AI tocchi dati o soglie e l'architettura la vuole
+  opzionale; con il fallback a regole la funzione è utile anche senza fornitore esterno e i test
+  coprono tutti i rami senza rete. La prova con una chiave reale resta manuale (UC9 #9).
 
 ## Log dei test generati
 

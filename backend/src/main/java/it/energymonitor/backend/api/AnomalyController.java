@@ -1,6 +1,8 @@
 package it.energymonitor.backend.api;
 
 import it.energymonitor.backend.domain.Anomaly;
+import it.energymonitor.backend.domain.AnomalyExplanation;
+import it.energymonitor.backend.service.AnomalyExplanationService;
 import it.energymonitor.backend.service.AnomalyService;
 import it.energymonitor.backend.service.AuditService;
 import java.time.Instant;
@@ -21,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Ruolo previsto con l'RBAC: Operatore energetico (consultazione e presa visione). L'autore
  * della presa visione arriva dall'header {@link AuditService#AUTHOR_HEADER}; dopo l'RBAC sarà
  * l'utente del token.
+ * La spiegazione di un'anomalia (a regole, o con l'AI se configurata) è di supporto
+ * all'interpretazione: non viene salvata e non modifica misure, soglie o anomalie.
  */
 @RestController
 @RequestMapping("/api/anomalies")
@@ -28,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AnomalyController {
 
 	private final AnomalyService service;
+	private final AnomalyExplanationService explanationService;
 
 	@GetMapping
 	public List<Anomaly> getAnomalies(
@@ -42,6 +47,12 @@ public class AnomalyController {
 	@GetMapping("/{id}")
 	public Anomaly get(@PathVariable Long id) {
 		return service.get(id);
+	}
+
+	/** Breve spiegazione testuale dell'anomalia. Ruolo previsto: Operatore energetico. */
+	@GetMapping("/{id}/explanation")
+	public AnomalyExplanation explain(@PathVariable Long id) {
+		return explanationService.explain(id);
 	}
 
 	@PostMapping("/{id}/acknowledgement")

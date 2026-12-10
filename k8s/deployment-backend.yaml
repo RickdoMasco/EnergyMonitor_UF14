@@ -27,6 +27,11 @@ spec:
                 name: energymonitor-backend-config
             - secretRef:
                 name: energymonitor-postgres-secret
+            # Facoltativo: chiave del servizio AI. Senza questo Secret il backend usa solo
+            # la spiegazione a regole (docs/configuration.md)
+            - secretRef:
+                name: energymonitor-ai-secret
+                optional: true
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
