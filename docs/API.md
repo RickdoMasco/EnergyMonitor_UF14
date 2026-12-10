@@ -532,6 +532,119 @@ Ruolo previsto: Operatore energetico; con l'RBAC l'autore sarà l'utente del tok
 | `404 Not Found` | anomalia inesistente          | `{ "errore": "anomalia non trovata: 99" }`                                                                          |
 | `409 Conflict`  | anomalia già presa in visione | `{ "errore": "anomalia già presa in visione da giulia.verdi il 2026-12-03T09:00:00Z" }`                             |
 
+### `GET /api/dashboard/scopes`
+
+Ambiti selezionabili nella dashboard di sintesi: tutti gli edifici e tutti i gruppi di
+dispositivi, ciascuno ordinato per nome, con il tipo (`building` o `group`). Ruolo previsto con
+l'RBAC: Responsabile (indicatori aggregati) e Operatore energetico (consultazione).
+
+**Risposte**
+
+| Status   | Quando                     | Corpo (esempio)                                                                                                                                |
+| -------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200 OK` | sempre (anche liste vuote) | `{ "buildings": [{ "id": 1, "name": "Sede nord", "type": "building" }], "groups": [{ "id": 2, "name": "Climatizzazione", "type": "group" }] }` |
+
+### `GET /api/dashboard`
+
+Vista sintetica di un edificio o di un gruppo di dispositivi: indicatori aggregati, trend orario
+della potenza, anomalie recenti e freschezza dei dati. Sola lettura. Ruolo previsto con l'RBAC:
+Responsabile (indicatori aggregati) e Operatore energetico (consultazione).
+
+**Parametri (query string)**
+
+| Parametro   | Tipo   | Obbligatorio | Descrizione                                                       |
+| ----------- | ------ | ------------ | ----------------------------------------------------------------- |
+| `scopeType` | testo  | sì           | `building` oppure `group` (senza distinzione maiuscole/minuscole) |
+| `scopeId`   | intero | sì           | id dell'edificio o del gruppo                                     |
+
+I **dispositivi dell'ambito** sono quelli assegnati all'edificio (o al gruppo) indicato.
+
+**Contenuto della risposta**
+
+| Campo           | Significato                                                                                                                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kpis`          | cinque indicatori sempre nello stesso ordine (vedi sotto); `value` è un numero, un testo o `null` se non ci sono dati                                                                                                 |
+| `trend`         | potenza totale media di ogni ora (media di ciascun dispositivo, poi somma) in kW nelle ultime 24 ore dall'ora corrente, un punto per ogni ora con dati, in ordine cronologico; `label` `HH:00` nel fuso `Europe/Rome` |
+| `anomalies`     | le 10 anomalie più recenti dei dispositivi dell'ambito (prese in visione o no), dalla più recente                                                                                                                     |
+| `lastUpdatedAt` | `measuredAt` più recente tra le misure dei dispositivi dell'ambito; `null` se non ce ne sono                                                                                                                          |
+| `stale`         | `true` se `lastUpdatedAt` è `null` o più vecchio di `SOURCE_OFFLINE_AFTER_SECONDS` (default 300 s)                                                                                                                    |
+
+| Indicatore            | Valore                                                                      | Unità | `status`                                                                                            |
+| --------------------- | --------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------- |
+| `Dispositivi online`  | testo `"online / totale"` (stato come in `GET /api/sources/status`)         | —     | `normal` se tutti online (o nessun dispositivo), `critical` se nessuno online, altrimenti `warning` |
+| `Anomalie da gestire` | numero di anomalie non prese in visione                                     | —     | `normal` se 0, `warning` se 1–2, `critical` da 3                                                    |
+| `Potenza attuale`     | somma degli ultimi valori `power` dei dispositivi attivi (2 decimali)       | `kW`  | `null` (nessuna valutazione: i superamenti sono nelle anomalie)                                     |
+| `Temperatura media`   | media degli ultimi valori `temperature` dei dispositivi attivi (1 decimale) | `Cel` | `null`                                                                                              |
+| `Umidità media`       | media degli ultimi valori `humidity` dei dispositivi attivi (1 decimale)    | `%`   | `null`                                                                                              |
+
+Un dispositivo è **attivo** se il suo ultimo valore non è più vecchio di
+`SOURCE_OFFLINE_AFTER_SECONDS`: i valori dei dispositivi spenti non entrano negli indicatori.
+
+**Anomalie**: `title` è `"<grandezza> sopra il massimo"` o `"<grandezza> sotto il minimo"`;
+`description` è `"Valore <misurato> <unità>, limite <limite> <unità> (dispositivo <id>)"`.
+`severity` dipende dallo scostamento relativo dal limite superato: oltre il 50% `critical`, oltre
+il 20% `high`, oltre il 5% `medium`, altrimenti `low`. Se il limite è 0 lo scostamento relativo
+non è definito e si usa lo scostamento assoluto (nell'unità della grandezza) con le stesse soglie.
+
+**Esempio**: `GET /api/dashboard?scopeType=building&scopeId=1`
+
+```json
+{
+    "kpis": [
+        {
+            "label": "Dispositivi online",
+            "value": "2 / 2",
+            "unit": null,
+            "status": "normal"
+        },
+        {
+            "label": "Anomalie da gestire",
+            "value": 1,
+            "unit": null,
+            "status": "warning"
+        },
+        {
+            "label": "Potenza attuale",
+            "value": 9.0,
+            "unit": "kW",
+            "status": null
+        },
+        {
+            "label": "Temperatura media",
+            "value": 21.0,
+            "unit": "Cel",
+            "status": null
+        },
+        { "label": "Umidità media", "value": 45.0, "unit": "%", "status": null }
+    ],
+    "trend": [
+        { "label": "10:00", "value": 3.25, "unit": "kW" },
+        { "label": "11:00", "value": 4.5, "unit": "kW" }
+    ],
+    "anomalies": [
+        {
+            "id": 5,
+            "title": "power sopra il massimo",
+            "description": "Valore 7.5 kW, limite 5.0 kW (dispositivo 3)",
+            "severity": "high",
+            "occurredAt": "2026-12-03T10:29:30Z",
+            "acknowledged": false
+        }
+    ],
+    "lastUpdatedAt": "2026-12-03T10:29:30Z",
+    "stale": false
+}
+```
+
+**Risposte**
+
+| Status                      | Quando                                                    | Corpo (esempio)                                                                                  |
+| --------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `200 OK`                    | ambito esistente (anche senza dispositivi o senza misure) | vedi esempio; ambito vuoto: `"0 / 0"`, valori `null`, `trend` e `anomalies` vuoti, `stale: true` |
+| `400 Bad Request`           | `scopeType` diverso da `building`/`group`                 | `{ "errore": "scopeType deve essere uno tra building, group" }`                                  |
+| `400 Bad Request`           | parametro mancante o di tipo sbagliato (`scopeId=abc`)    | `{ "errore": "richiesta non valida o incompleta" }`                                              |
+| `422 Unprocessable Content` | `scopeId` non corrisponde a un edificio/gruppo            | `{ "errore": "edificio non trovato: 99" }` / `{ "errore": "gruppo non trovato: 99" }`            |
+
 ### `GET /api/audit`
 
 Registro delle modifiche alle configurazioni, dalla più recente. Filtro
@@ -592,6 +705,10 @@ Ogni modifica è scritta anche nel log del backend
 > Anomalie e presa visione →
 > [AnomalyApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/AnomalyApiTests.java)
 > e [AnomalyServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/AnomalyServiceTests.java).
+>
+> Dashboard di sintesi →
+> [DashboardApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/DashboardApiTests.java)
+> e [DashboardServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/DashboardServiceTests.java).
 >
 > Filtro di mascheramento →
 > [SensitiveDataMaskingConverterTests.java](../backend/src/test/java/it/energymonitor/backend/logging/SensitiveDataMaskingConverterTests.java).

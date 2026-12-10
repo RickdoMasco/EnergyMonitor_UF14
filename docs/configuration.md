@@ -12,15 +12,15 @@
 Il backend legge queste variabili all'avvio. Se manca una variabile
 obbligatoria, l'avvio si ferma subito (vedi [Comportamento all'avvio](#comportamento-allavvio)).
 
-| Variabile                      | Scopo                                                                  | Default     | Obbligatoria | Ambiente(i)                                                          |
-| ------------------------------ | ---------------------------------------------------------------------- | ----------- | ------------ | -------------------------------------------------------------------- |
-| `SPRING_PROFILES_ACTIVE`       | profilo Spring; sceglie anche il file `config/<profilo>.env`           | `dev`       | No           | DEV `dev`, TEST `test`                                               |
-| `POSTGRES_HOST`                | host del database visto dal backend                                    | `localhost` | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host) |
-| `POSTGRES_PORT`                | porta del database                                                     | `5432`      | No           | `5433` in entrambi (porta pubblicata da Docker Compose)              |
-| `POSTGRES_DB`                  | nome del database                                                      | nessuno     | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                       |
-| `POSTGRES_USER`                | utente del database                                                    | nessuno     | Sì           | uguale in tutti (secret in TEST)                                     |
-| `POSTGRES_PASSWORD`            | password del database                                                  | nessuno     | Sì           | secret, mai nel repository                                           |
-| `SOURCE_OFFLINE_AFTER_SECONDS` | secondi senza contatti dopo i quali una sorgente è considerata offline | `300`       | No           | `300` in DEV e TEST                                                  |
+| Variabile                      | Scopo                                                                                                                                | Default     | Obbligatoria | Ambiente(i)                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ------------ | -------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE`       | profilo Spring; sceglie anche il file `config/<profilo>.env`                                                                         | `dev`       | No           | DEV `dev`, TEST `test`                                               |
+| `POSTGRES_HOST`                | host del database visto dal backend                                                                                                  | `localhost` | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host) |
+| `POSTGRES_PORT`                | porta del database                                                                                                                   | `5432`      | No           | `5433` in entrambi (porta pubblicata da Docker Compose)              |
+| `POSTGRES_DB`                  | nome del database                                                                                                                    | nessuno     | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                       |
+| `POSTGRES_USER`                | utente del database                                                                                                                  | nessuno     | Sì           | uguale in tutti (secret in TEST)                                     |
+| `POSTGRES_PASSWORD`            | password del database                                                                                                                | nessuno     | Sì           | secret, mai nel repository                                           |
+| `SOURCE_OFFLINE_AFTER_SECONDS` | secondi senza contatti dopo i quali una sorgente è considerata offline; usata anche per indicare dati non aggiornati nella dashboard | `300`       | No           | `300` in DEV e TEST                                                  |
 
 Il frontend non legge variabili d'ambiente a runtime: chiama sempre `/api` sulla
 stessa origine. In DEV ci pensa il proxy di `ng serve` ([`frontend/proxy.conf.json`](../frontend/proxy.conf.json)
