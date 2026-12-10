@@ -122,7 +122,7 @@ Genera il JAR del backend e costruisci la relativa immagine:
 ```
 
 ```
-docker build -f docker/backend/Dockerfile -t energymonitor-backend:0.2.0 ./backend
+docker build -f docker/backend/Dockerfile -t energymonitor-backend:1.1.0 ./backend
 ```
 
 Il tag deve essere la versione scritta in `k8s/deployment-backend.yaml`, mai
@@ -137,7 +137,7 @@ Windows (PowerShell):
 ```powershell
 Copy-Item config.json.example config/config.json
 notepad config/config.json
-docker build -f docker/frontend/Dockerfile -t energymonitor-frontend:0.1.0 ./
+docker build -f docker/frontend/Dockerfile -t energymonitor-frontend:1.1.0 ./
 ```
 
 macOS e Linux:
@@ -145,7 +145,7 @@ macOS e Linux:
 ```bash
 cp config.json.example config/config.json
 nano config/config.json
-docker build -f docker/frontend/Dockerfile -t energymonitor-frontend:0.1.0 ./
+docker build -f docker/frontend/Dockerfile -t energymonitor-frontend:1.1.0 ./
 ```
 
 `config/config.json` è escluso da Git. In Docker Desktop le immagini locali
@@ -155,8 +155,8 @@ del cluster prima del deployment.
 
 Ad esempio su Linux, con minikube o kind al posto di Docker Desktop, le immagini
 costruite in locale si caricano nel cluster con
-`minikube image load energymonitor-backend:0.2.0` oppure
-`kind load docker-image energymonitor-backend:0.2.0` (e lo stesso per il
+`minikube image load energymonitor-backend:1.1.0` oppure
+`kind load docker-image energymonitor-backend:1.1.0` (e lo stesso per il
 frontend). In questo caso `host.docker.internal` nella ConfigMap può non
 raggiungere PostgreSQL: va sostituito con l'indirizzo dell'host visto dal
 cluster.

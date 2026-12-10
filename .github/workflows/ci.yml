@@ -69,6 +69,21 @@ jobs:
             # nessuna dipendenza: niente npm ci, solo il test runner integrato di Node
             - run: node --test
 
+    format:
+        name: Formattazione — Prettier
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+                  cache: npm
+                  cache-dependency-path: package-lock.json
+            # configurazione condivisa dichiarata nel package.json root; i file esclusi
+            # sono in .prettierignore
+            - run: npm ci
+            - run: npx prettier --check .
+
     dependencies:
         name: Dipendenze — controllo CVE
         runs-on: ubuntu-latest

@@ -1,0 +1,13 @@
+# Fine riga LF nel repository per tutti i file di testo, anche su Windows:
+# niente differenze CRLF/LF tra i PC del team e niente errori di Prettier.
+* text=auto eol=lf
+
+# Script di Windows: devono restare in CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# File binari
+*.jar binary
+*.png binary
+*.jpg binary
+*.ico binary
