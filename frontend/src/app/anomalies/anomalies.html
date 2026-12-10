@@ -70,11 +70,38 @@
                 }
               </td>
               <td>
+                <button
+                  type="button"
+                  class="explain-button"
+                  [disabled]="explanationOf(anomaly.id)?.loading"
+                  (click)="explain(anomaly)"
+                >
+                  Spiega
+                </button>
                 @if (!anomaly.acknowledged) {
-                  <button type="button" (click)="acknowledge(anomaly)">Prendi visione</button>
+                  <button type="button" class="acknowledge-button" (click)="acknowledge(anomaly)">
+                    Prendi visione
+                  </button>
                 }
               </td>
             </tr>
+            @if (explanationOf(anomaly.id); as state) {
+              <tr class="explanation-row">
+                <td colspan="7" aria-live="polite">
+                  @if (state.loading) {
+                    <p class="empty">Preparazione della spiegazione…</p>
+                  } @else if (state.error) {
+                    <p class="message error">{{ state.error }}</p>
+                  } @else if (state.explanation; as explanation) {
+                    <p>
+                      <strong>{{ sourceLabel(explanation) }}</strong>
+                      — supporto all'interpretazione, non modifica i dati.
+                    </p>
+                    <p>{{ explanation.text }}</p>
+                  }
+                </td>
+              </tr>
+            }
           } @empty {
             <tr>
               <td colspan="7" class="empty">Nessuna anomalia</td>

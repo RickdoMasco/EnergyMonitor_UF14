@@ -1,7 +1,9 @@
 package it.energymonitor.backend.persistence.repository;
 
 import it.energymonitor.backend.persistence.entity.MeasurementEntity;
+import java.time.Instant;
 import java.util.List;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -31,4 +33,23 @@ public interface MeasurementRepository
 			@Param("simulatorId") Long simulatorId,
 			@Param("buildingId") Long buildingId,
 			@Param("groupId") Long groupId);
+
+	/**
+	 * Misure dello stesso dispositivo e grandezza fino a {@code until} compreso, esclusa la
+	 * misura {@code excludedId}, dalla più recente; la dimensione della pagina limita il numero.
+	 */
+	@Query("""
+			select m from MeasurementEntity m
+			where m.simulator.id = :simulatorId
+			and m.quantity.name = :quantity
+			and m.measuredAt <= :until
+			and m.id <> :excludedId
+			order by m.measuredAt desc, m.id desc
+			""")
+	List<MeasurementEntity> findRecentUntil(
+			@Param("simulatorId") Long simulatorId,
+			@Param("quantity") String quantity,
+			@Param("until") Instant until,
+			@Param("excludedId") Long excludedId,
+			Pageable pageable);
 }

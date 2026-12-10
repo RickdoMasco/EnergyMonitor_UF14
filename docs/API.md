@@ -517,6 +517,32 @@ Una singola anomalia. Ruolo previsto: Operatore energetico.
 | `200 OK`        | anomalia trovata     | anomalia come nell'esempio sopra           |
 | `404 Not Found` | anomalia inesistente | `{ "errore": "anomalia non trovata: 99" }` |
 
+### `GET /api/anomalies/{id}/explanation`
+
+Breve spiegazione testuale (2–4 frasi in italiano) di un'anomalia, di supporto all'operatore.
+Ruolo previsto: **Operatore energetico**. È calcolata a ogni richiesta: **non viene salvata** e
+**non modifica** misure, soglie o anomalie.
+
+- **Sempre disponibile: spiegazione a regole** (`source: "regole"`). Usa l'anomalia e le ultime
+  24 misure dello stesso dispositivo e grandezza fino all'istante dell'anomalia: scostamento dal
+  limite (assoluto e in %), andamento precedente (in salita / in discesa / stabile, confronto tra
+  la media della prima e della seconda metà, tolleranza 5%), quante misure precedenti superavano
+  già il limite (episodio isolato o persistente). Chiude con "Spiegazione di supporto: non
+  modifica dati né soglie."
+- **Facoltativa: spiegazione con AI** (`source: "ai"`, `model` valorizzato), solo se è
+  configurata `ANTHROPIC_API_KEY`. Al servizio esterno vanno solo dati derivati (grandezza, unità,
+  valore, limite, tipo, istante, serie dei valori recenti con orario, spiegazione a regole): mai
+  IP, MAC, nomi o altri identificativi. Per qualsiasi problema (errore, timeout, rifiuto, testo
+  vuoto) la risposta è comunque `200` con la spiegazione a regole. La spiegazione AI di
+  un'anomalia resta in memoria nel backend (fino a 500 anomalie, si perde al riavvio): le
+  richieste successive per la stessa anomalia non rifanno la chiamata a pagamento.
+
+| Status          | Quando             | Corpo (esempio)                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `200 OK`        | spiegazione pronta | `{ "anomalyId": 11, "text": "Il 03/12/2026 08:00 UTC la grandezza power ha registrato 7,5 kW, oltre il massimo consentito di 5 kW: lo scostamento è di 2,5 kW (50%). Nelle 2 misure precedenti l'andamento era in salita (media da 4 kW a 4,5 kW). Nessuna delle 2 misure precedenti superava il limite: si tratta di un episodio isolato. Spiegazione di supporto: non modifica dati né soglie.", "source": "regole", "model": null, "generatedAt": "2026-12-03T09:00:00Z" }` |
+| `200 OK`        | con AI configurata | `{ "anomalyId": 11, "text": "...", "source": "ai", "model": "claude-opus-5-5", "generatedAt": "2026-12-03T09:00:00Z" }`                                                                                                                                                                                                                                                                                                                                                        |
+| `404 Not Found` | `id` inesistente   | `{ "errore": "anomalia non trovata: 99" }`                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
 ### `POST /api/anomalies/{id}/acknowledgement`
 
 Registra la **presa visione** di un'anomalia. Nessun corpo; l'autore arriva
@@ -705,6 +731,11 @@ Ogni modifica è scritta anche nel log del backend
 > Anomalie e presa visione →
 > [AnomalyApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/AnomalyApiTests.java)
 > e [AnomalyServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/AnomalyServiceTests.java).
+>
+> Spiegazione delle anomalie →
+> [AnomalyExplanationApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/AnomalyExplanationApiTests.java),
+> [RuleBasedExplanationServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/RuleBasedExplanationServiceTests.java)
+> e [AnomalyExplanationServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/AnomalyExplanationServiceTests.java).
 >
 > Dashboard di sintesi →
 > [DashboardApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/DashboardApiTests.java)

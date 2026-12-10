@@ -78,10 +78,15 @@ simulato è solo una sorgente di misure.
 | Stato e logging                    | Registra esiti di ricezione/elaborazione e distingue salute applicativa e raggiungibilità delle sorgenti.                                    | Sostituire il monitoraggio infrastrutturale dell'ambiente di deployment.    |
 | Servizio AI (opzionale)            | Produce una breve spiegazione usando dati derivati pertinenti, se abilitato.                                                                 | Modificare misure, soglie o eventi e prendere decisioni automatiche.        |
 
+Il servizio AI ora esiste come componente opzionale: `GET /api/anomalies/{id}/explanation`
+produce sempre una spiegazione a regole e, solo se è configurata `ANTHROPIC_API_KEY`, chiede al
+fornitore esterno un testo basato su dati derivati; per qualsiasi errore o timeout torna alla
+spiegazione a regole, quindi se l'AI si ferma dashboard, soglie e anomalie continuano a funzionare.
+
 ## Diagramma
 
 Le frecce indicano il flusso dei dati o la dipendenza; le tratteggiate
-indicano la funzionalità AI prevista, la cui integrazione è ancora da definire.
+indicano la funzionalità AI, opzionale e con fallback a regole.
 
 ```mermaid
 flowchart LR
@@ -95,7 +100,7 @@ flowchart LR
   Rules -->|misure ed eventi| DB
   DB -->|dati per edificio o gruppo| Aggregate[Aggregazione e indicatori]
   Aggregate -->|indicatori| AppAPI
-  Rules -.->|dati derivati pertinenti| AI[Servizio AI da definire]
+  Rules -.->|dati derivati pertinenti| AI[Servizio AI opzionale, fallback a regole]
   AI -.->|spiegazione testuale| AppAPI
   Ingest -->|log e stato sorgente| Ops[Stato e logging]
   Normalize -->|esiti elaborazione| Ops
@@ -219,12 +224,13 @@ flowchart LR
   Deps -.-> FE
 ```
 
-| #   | Ingresso                                             | Chi entra                                     | Controlli presenti                                                                                                            | Mancante (vedi security review)                                                                                           |
-| --- | ---------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| ①   | Ingress `https://energymonitor.local` (`/` e `/api`) | chiunque raggiunga l'host                     | TLS terminato dall'Ingress; validazione lato server su tutti i body (`@Valid`, `422`/`400` con campo e motivo)                | autenticazione e ruoli (C1, C2): ogni endpoint `/api` è pubblico                                                          |
-| ②   | `POST /api/measurements` dai dispositivi             | qualsiasi client che conosca un `simulatorId` | dispositivo deve essere registrato (`422` altrimenti); esito registrato sulla sorgente e nei log, senza corpo della richiesta | autenticazione della sorgente (token per dispositivo)                                                                     |
-| ③   | Backend → PostgreSQL                                 | solo il backend                               | credenziali da Secret/`config/*.env`, mai nel repository                                                                      | utente DB con soli privilegi necessari: oggi il backend usa `POSTGRES_USER`, che l'immagine ufficiale crea come superuser |
-| ④   | Dipendenze npm e Gradle                              | codice di terze parti                         | lockfile npm, `npm audit`; controllo OWASP del backend in CI                                                                  | aggiornamenti regolari pianificati                                                                                        |
+| #   | Ingresso                                                       | Chi entra                                     | Controlli presenti                                                                                                            | Mancante (vedi security review)                                                                                           |
+| --- | -------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| ①   | Ingress `https://energymonitor.local` (`/` e `/api`)           | chiunque raggiunga l'host                     | TLS terminato dall'Ingress; validazione lato server su tutti i body (`@Valid`, `422`/`400` con campo e motivo)                | autenticazione e ruoli (C1, C2): ogni endpoint `/api` è pubblico                                                          |
+| ②   | `POST /api/measurements` dai dispositivi                       | qualsiasi client che conosca un `simulatorId` | dispositivo deve essere registrato (`422` altrimenti); esito registrato sulla sorgente e nei log, senza corpo della richiesta | autenticazione della sorgente (token per dispositivo)                                                                     |
+| ③   | Backend → PostgreSQL                                           | solo il backend                               | credenziali da Secret/`config/*.env`, mai nel repository                                                                      | utente DB con soli privilegi necessari: oggi il backend usa `POSTGRES_USER`, che l'immagine ufficiale crea come superuser |
+| ④   | Dipendenze npm e Gradle                                        | codice di terze parti                         | lockfile npm, `npm audit`; controllo OWASP del backend in CI                                                                  | aggiornamenti regolari pianificati                                                                                        |
+| ⑤   | Backend → servizio AI esterno (Anthropic), solo se configurato | solo il backend, su richiesta dell'operatore  | dati derivati soltanto (nessun IP/MAC), timeout 10 s senza nuovi tentativi, fallback alla spiegazione a regole                | accordo sul trattamento dati col fornitore da confermare col cliente (domanda 9)                                          |
 
 Confini da ricordare quando l'architettura cambia:
 

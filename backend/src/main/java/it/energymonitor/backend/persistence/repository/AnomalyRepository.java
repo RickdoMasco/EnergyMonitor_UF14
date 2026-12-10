@@ -19,4 +19,17 @@ public interface AnomalyRepository
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select a from AnomalyEntity a where a.id = :id")
 	Optional<AnomalyEntity> findByIdForUpdate(@Param("id") Long id);
+
+	/**
+	 * Anomalia con misura, dispositivo e grandezza già caricati: usabile anche fuori da una
+	 * transazione (per esempio mentre si attende il servizio AI).
+	 */
+	@Query("""
+			select a from AnomalyEntity a
+			join fetch a.measurement m
+			join fetch m.simulator
+			join fetch m.quantity
+			where a.id = :id
+			""")
+	Optional<AnomalyEntity> findWithMeasurementById(@Param("id") Long id);
 }

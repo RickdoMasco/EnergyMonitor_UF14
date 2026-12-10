@@ -12,15 +12,18 @@
 Il backend legge queste variabili all'avvio. Se manca una variabile
 obbligatoria, l'avvio si ferma subito (vedi [Comportamento all'avvio](#comportamento-allavvio)).
 
-| Variabile                      | Scopo                                                                                                                                | Default     | Obbligatoria | Ambiente(i)                                                          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ------------ | -------------------------------------------------------------------- |
-| `SPRING_PROFILES_ACTIVE`       | profilo Spring; sceglie anche il file `config/<profilo>.env`                                                                         | `dev`       | No           | DEV `dev`, TEST `test`                                               |
-| `POSTGRES_HOST`                | host del database visto dal backend                                                                                                  | `localhost` | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host) |
-| `POSTGRES_PORT`                | porta del database                                                                                                                   | `5432`      | No           | `5433` in entrambi (porta pubblicata da Docker Compose)              |
-| `POSTGRES_DB`                  | nome del database                                                                                                                    | nessuno     | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                       |
-| `POSTGRES_USER`                | utente del database                                                                                                                  | nessuno     | Sì           | uguale in tutti (secret in TEST)                                     |
-| `POSTGRES_PASSWORD`            | password del database                                                                                                                | nessuno     | Sì           | secret, mai nel repository                                           |
-| `SOURCE_OFFLINE_AFTER_SECONDS` | secondi senza contatti dopo i quali una sorgente è considerata offline; usata anche per indicare dati non aggiornati nella dashboard | `300`       | No           | `300` in DEV e TEST                                                  |
+| Variabile                      | Scopo                                                                                                                                | Default           | Obbligatoria | Ambiente(i)                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE`       | profilo Spring; sceglie anche il file `config/<profilo>.env`                                                                         | `dev`             | No           | DEV `dev`, TEST `test`                                                                                                      |
+| `POSTGRES_HOST`                | host del database visto dal backend                                                                                                  | `localhost`       | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host)                                                        |
+| `POSTGRES_PORT`                | porta del database                                                                                                                   | `5432`            | No           | `5433` in entrambi (porta pubblicata da Docker Compose)                                                                     |
+| `POSTGRES_DB`                  | nome del database                                                                                                                    | nessuno           | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                                                                              |
+| `POSTGRES_USER`                | utente del database                                                                                                                  | nessuno           | Sì           | uguale in tutti (secret in TEST)                                                                                            |
+| `POSTGRES_PASSWORD`            | password del database                                                                                                                | nessuno           | Sì           | secret, mai nel repository                                                                                                  |
+| `SOURCE_OFFLINE_AFTER_SECONDS` | secondi senza contatti dopo i quali una sorgente è considerata offline; usata anche per indicare dati non aggiornati nella dashboard | `300`             | No           | `300` in DEV e TEST                                                                                                         |
+| `ANTHROPIC_API_KEY`            | chiave del servizio AI per la spiegazione delle anomalie; vuota = AI disattivata, si usa solo la spiegazione a regole                | vuota             | No           | secret: DEV in `config/dev.env` (non versionato), TEST nel Secret facoltativo `energymonitor-ai-secret`; mai nel repository |
+| `AI_MODEL`                     | modello usato per la spiegazione AI                                                                                                  | `claude-opus-5-5` | No           | uguale in DEV e TEST                                                                                                        |
+| `AI_TIMEOUT_SECONDS`           | attesa massima della risposta AI; oltre si usa la spiegazione a regole (nessun nuovo tentativo)                                      | `10`              | No           | `10` in DEV e TEST                                                                                                          |
 
 Il frontend non legge variabili d'ambiente a runtime: chiama sempre `/api` sulla
 stessa origine. In DEV ci pensa il proxy di `ng serve` ([`frontend/proxy.conf.json`](../frontend/proxy.conf.json)
@@ -30,6 +33,15 @@ variabile `CORS_ORIGIN`.
 La build del frontend legge `config/config.json` (template:
 [`config.json.example`](../config.json.example)) per la licenza PrimeUI. Il
 file è escluso da Git.
+
+La spiegazione AI è facoltativa: senza `ANTHROPIC_API_KEY` il backend parte normalmente e
+`GET /api/anomalies/{id}/explanation` risponde con la spiegazione a regole. La chiave è un
+secret: non va in `config/test.env`, in `k8s/configmap.yaml` né nei log. In TEST si crea, solo se
+si vuole provare l'AI, il Secret dedicato:
+
+    kubectl create secret generic energymonitor-ai-secret --from-literal=ANTHROPIC_API_KEY=<chiave>
+
+Il Deployment lo legge con `optional: true`, quindi senza Secret il Pod parte comunque.
 
 ## Dove vive la configurazione, per ambiente
 
