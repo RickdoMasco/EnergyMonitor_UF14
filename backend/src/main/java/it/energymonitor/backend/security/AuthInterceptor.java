@@ -59,12 +59,19 @@ public class AuthInterceptor implements HandlerInterceptor {
 		 * Estrarre i ruoli dal token e salvataggio in un array di String
 		 */
 		try { 
-			roles.add(
-					//rimozione del prefisso presente nell'header
+			//contiene il claim 'roles' del token inviato dal client
+			roles =
+					/**
+					 * rimozione del prefisso presente nell'header e controllo della firma del token: 
+					 * se la firma è valida viene restituito il token validato
+					 */
 					jwtService.parseAndValidate(header.substring(BEARER_PREFIX.length()).trim())
-					//ricerca del claim 'roles' all'interno del payload del token
+
+					/**
+					 * ricerca del claim 'roles' all'interno del payload del token
+					*/ 
 					.getPayload() 
-					.get(ROLES_CLAIM, List.class));
+					.get(ROLES_CLAIM, List.class);
 		} catch (JwtException | IllegalArgumentException exception) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_TOKEN_MESSAGE);
 		}
@@ -76,23 +83,27 @@ public class AuthInterceptor implements HandlerInterceptor {
 		RequireRole required = method.getMethodAnnotation(RequireRole.class);
 		
 		/**
-		 * Verifica della presenza del ruolo trovato
+		 * Verifica della presenza del ruolo trovato dentro il claim 'roles': 
 		 */
-		if(required != null){ //Controllo che l'endpoint contenga l'annotazione per decidere il ruolo per quell'endpoint
-			//prelevare il valore di allowed così da poterlo confrontare con quello presente nei claims del token
-			List<String> allowed = Arrays.asList(required.value());
+		if(required != null){ //Controllo che l'endpoint contenga l'annotazione per decidere il ruolo ammesso su quell'endpoint
 
-		
-		
-		
-			for (int i=0; i<roles.size(); i++){
-				if ( !Arrays.asList(required.value()).contains(roles.get(i))) //Controllo che l'annotazione posta sull'endpoint attualmente controllato dall'interceptor corrisponda 
-					{														  //con almeno uno dei ruoli contenuti nei claims del token JWT della richiesta che è arrivata 
-					throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE);
+    		List<String> allowed = Arrays.asList(required.value());
+			/**
+			 * Controllo che l'annotazione posta sull'endpoint attualmente controllato dall'interceptor corrisponda 
+			 * con almeno uno dei ruoli contenuti nei claims del token JWT della richiesta che è arrivata 
+			 */
+			for (int j = 0; j < roles.size(); j++) {
+				if (allowed.contains(roles.get(j))) {
+					return true; 
 				}
 			}
-			return true;
+
+			// il ciclo è finito senza trovare nessuna corrispondenza
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE);
 		}
-	
+
+		return true; // endpoint senza annotazione: basta il token valido
+
 	}
 }
+

@@ -10,6 +10,7 @@ import { MessageService } from 'primeng/api';
 import { CommonModule } from '@angular/common';
 import { homePage } from '../home-page/home-page';
 import { Ilogin } from '../interfaces/login.interface';
+import { Ierror } from '../interfaces/ierror';
 import { AuthService } from '../services/auth-service';
 
 @Component({
@@ -47,11 +48,11 @@ export class Login {
                 this.authService.authenticate(res.roles, res.accessToken, res.email)
 
             },
-            error: (err) => {
+            error: (err: Ierror) => {
                   this.messageService.add({
                     severity: 'error',
-                    summary: err,
-                    detail: '',
+                    summary: '',
+                    detail: err.errore,
                     life: 6000
                 });
             }

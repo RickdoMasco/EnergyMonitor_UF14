@@ -48,10 +48,6 @@ export class homePage {
     
   }
   
-  
-  
-
-
   /**
    * Writable signal per l'UI
    */

@@ -20,10 +20,20 @@ export class Header {
      */
     userEmail = this.authService.userEmail;
 
+    
+    //btnLogoutHidden: boolean = true;
+    // a(){
+    //     if(this.authService.userEmail() != null){
+    //         this.btnLogoutVisible = true;
+    //     }
+    // }
+    
+
     /**
      * Chiama AuthService
      */
     logout(){
         this.authService.clearAuth();
+        //this.btnLogoutHidden = true
     }
 }

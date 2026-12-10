@@ -78,8 +78,9 @@ export class AuthService {
      *3) Salva il token nel localstorage
      *
      *4) Porta l'utente alla pagina principale
-     * @param role passato dal componente di Login ()
-     * @param token 
+     * @param roles vettore dei ruoli
+     * @param token firmato
+     * @param email 
      */
     authenticate(roles: string[], token: string, email:string) {
         localStorage.setItem('roles', JSON.stringify(roles));
@@ -90,7 +91,7 @@ export class AuthService {
 
         localStorage.setItem('email', email)
 
-        if (localStorage.getItem('token') != null){
+        if (localStorage.getItem('token') !== null){
             this.router.navigate(['home']);
         }
     }
@@ -115,7 +116,7 @@ export class AuthService {
      * @returns true se l'utente è autenticato
      * @returns false se l'utente non ha ancora ricevuto il token, ovvero perché la fase di autenticazione non è andata a buon fine 
      */
-    checkToken(){
+    checkToken(): boolean{
         if(!(localStorage.getItem('token') == null)){
             return true;
         } else {

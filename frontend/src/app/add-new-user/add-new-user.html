@@ -25,7 +25,7 @@
 
         <div class="flex flex-col gap-2">
             <label for="role">Ruolo assegnato:</label>
-            <p-select [options]="Roles" formControlName="roleId" optionLabel="name" optionValue="id" placeholder="Seleziona un ruolo" styleClass="w-40">
+            <p-select [multiple]="true" [checkmark]="true" placeholder="Seleziona uno o più ruoli" [options]="Roles" formControlName="roleIds" optionLabel="name" optionValue="id" placeholder="Seleziona un ruolo" styleClass="w-40">
                 <ng-template #selectedItem let-selectedRole>
                     <span class="text-white">{{ selectedRole?.name }}</span>
                 </ng-template>
