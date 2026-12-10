@@ -301,8 +301,8 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
 
 - **Verificato**: `./gradlew check` con 14 unit test nuovi (validazioni, audit, semantica del
   superamento con valore uguale al limite, soglie applicabili con dispositivo senza edificio) e 5
-  test di integrazione su PostgreSQL (400/404/422, audit con autore dall'header); `npx ng test
---watch=false` con 6 test nuovi della pagina, tra cui quello che verifica che il messaggio
+  test di integrazione su PostgreSQL (400/404/422, audit con autore dall'header);
+  `npx ng test --watch=false` con 6 test nuovi della pagina, tra cui quello che verifica che il messaggio
   d'errore del backend venga mostrato.
 
 - **Esito**: tenuto. Decisa dal team la semantica "uguale al limite = non violata" e l'ambito
@@ -400,8 +400,8 @@ risultato ottenuto, la verifica eseguita e l'esito della revisione.
 
 - **Verificato**: `./gradlew check` con 22 unit test nuovi (12 sul testo a regole, 8 sul servizio
   con un generatore finto, tra cui il prompt senza IP/MAC, 2 sul generatore senza chiave) e 2
-  test di integrazione senza chiave (200 `regole` con dati invariati, 404); `npx ng test
---watch=false` con 5 test nuovi della pagina. OSV-Scanner locale sul lockfile rigenerato: ha
+  test di integrazione senza chiave (200 `regole` con dati invariati, 404);
+  `npx ng test --watch=false` con 5 test nuovi della pagina. OSV-Scanner locale sul lockfile rigenerato: ha
   trovato CVE in Jackson 2 e OpenTelemetry portati dall'SDK, corretti fissando le versioni.
   Nessun test chiama l'API reale (proprietà della chiave forzata vuota nei task di test).
 

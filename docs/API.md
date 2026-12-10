@@ -32,9 +32,11 @@ trasporta la grandezza. Non introducono entità di dominio separate chiamate
 | Inviare misure                  | `POST /api/measurements` con `simulatorId` e una misura | `POST /api/v1/measurements` con `deviceId` e un batch | La v1 usa l'identificativo del dispositivo e raggruppa più misure in una richiesta.                                                                                                             |
 | Grandezza misurata              | `quantity`                                              | `quantity`                                            | Stesso termine e significato; in italiano è “grandezza”.                                                                                                                                        |
 
-Le route di consultazione filtrata, edifici, dashboard, anomalie e soglie
-descritte in [architecture-v1.md](./architecture-v1.md) sono proposte future,
-non endpoint presenti nell'API v0.1.
+Consultazione filtrata, edifici e gruppi, soglie, anomalie, dashboard, stato
+delle sorgenti e spiegazione delle anomalie sono implementati con le route
+descritte in questo documento, sotto `/api` (senza il prefisso `/api/v1`
+proposto in [architecture-v1.md](./architecture-v1.md)). Il passaggio ai nomi
+v1 (`devices`, `deviceId`, invio a batch) resta una proposta.
 
 ## Convenzioni generali
 

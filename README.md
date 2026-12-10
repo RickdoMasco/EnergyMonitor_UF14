@@ -233,14 +233,20 @@ frontend.
 
 ## Stato del progetto
 
-Il backend implementa l'API v0.1 per registrare/elencare simulatori e
-acquisire misure (`POST/GET /api/simulators`, `POST /api/measurements`).
-L'interfaccia Angular include le route home, sensori attivi e dashboard; le
-API per dashboard, edifici e gruppi sono ancora proposte e non implementate
-nel backend. Il modello utenti/ruoli e l'autenticazione BCrypt sono
-documentazione di progetto, non funzionalità backend già disponibili. Per
-stato e dettagli dei contratti, consulta [docs/API.md](./docs/API.md),
-[docs/architecture-v1.md](./docs/architecture-v1.md) e
+Il backend implementa tutte le funzionalità della richiesta del cliente:
+acquisizione e validazione delle misure, edifici e gruppi di dispositivi,
+consultazione di ultimi valori e storico, soglie con audit delle modifiche,
+anomalie con presa visione, dashboard di sintesi per edificio o gruppo, stato
+online/offline delle sorgenti separato dalla piattaforma e spiegazione delle
+anomalie (a regole, con AI facoltativa). Il simulatore (`simulator/`) invia
+misure da più dispositivi, con uno storico per mostrare i trend. L'interfaccia
+Angular ha una pagina per ogni funzione, raggiungibile dalla home.
+
+Resta da completare l'autenticazione con i ruoli (RBAC, branch
+`feature/implementazione-RBAC`): oggi gli endpoint sono aperti e l'autore delle
+modifiche arriva dall'header `X-Autore`. Dettagli dei contratti in
+[docs/API.md](./docs/API.md), architettura in
+[docs/architecture-v1.md](./docs/architecture-v1.md), modello dati in
 [docs/data-model.md](./docs/data-model.md).
 
 ## Come contribuire
