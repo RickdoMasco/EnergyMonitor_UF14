@@ -10,7 +10,10 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -48,6 +51,15 @@ public class SensorSimulatorEntity {
 	@Column(name = "last_outcome_reason", length = ValidationLimits.OUTCOME_REASON_MAX_LENGTH)
 	private String lastOutcomeReason;
 
+	// Facoltativi: un dispositivo può essere registrato prima di essere assegnato
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "building_id")
+	private BuildingEntity building;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "group_id")
+	private DeviceGroupEntity group;
+
 	protected SensorSimulatorEntity() {
 	}
 
@@ -55,6 +67,16 @@ public class SensorSimulatorEntity {
 		this.ipAddress = ipAddress;
 		this.macAddress = macAddress;
 		this.functioning = true;
+	}
+
+	public void assign(BuildingEntity building, DeviceGroupEntity group) {
+		this.building = building;
+		this.group = group;
+	}
+
+	/** Un dispositivo disattivato non accetta nuove misure; lo storico resta consultabile. */
+	public void changeFunctioning(boolean functioning) {
+		this.functioning = functioning;
 	}
 
 	public void recordContact(IngestionOutcome outcome, String reason, Instant contactAt) {

@@ -8,6 +8,10 @@ public interface SensorSimulatorRepository extends JpaRepository<SensorSimulator
 
 	List<SensorSimulatorEntity> findAllByOrderByIdAsc();
 
+	List<SensorSimulatorEntity> findByBuildingIdOrderByIdAsc(Long buildingId);
+
+	List<SensorSimulatorEntity> findByGroupIdOrderByIdAsc(Long groupId);
+
 	boolean existsByIpAddressIgnoreCase(String ipAddress);
 
 	boolean existsByMacAddressIgnoreCase(String macAddress);

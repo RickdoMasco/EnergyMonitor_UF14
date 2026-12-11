@@ -12,18 +12,18 @@
 Il backend legge queste variabili all'avvio. Se manca una variabile
 obbligatoria, l'avvio si ferma subito (vedi [Comportamento all'avvio](#comportamento-allavvio)).
 
-| Variabile                | Scopo                                                          | Default     | Obbligatoria | Ambiente(i)                                                          |
-| ------------------------ | -------------------------------------------------------------- | ----------- | ------------ | -------------------------------------------------------------------- |
-| `SPRING_PROFILES_ACTIVE` | profilo Spring; sceglie anche il file `config/<profilo>.env`   | `dev`       | No           | DEV `dev`, TEST `test`                                               |
-| `POSTGRES_HOST`          | host del database visto dal backend                            | `localhost` | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host) |
-| `POSTGRES_PORT`          | porta del database                                             | `5432`      | No           | `5433` in entrambi (porta pubblicata da Docker Compose)              |
-| `POSTGRES_DB`            | nome del database                                              | nessuno     | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                       |
-| `POSTGRES_USER`          | utente del database                                            | nessuno     | Sì           | uguale in tutti (secret in TEST)                                     |
-| `POSTGRES_PASSWORD`      | password del database                                          | nessuno     | Sì           | secret, mai nel repository                                           |
-| `JWT_SECRET`             | segreto che firma i token di login, almeno 32 byte             | nessuno     | Sì           | secret, mai nel repository; diverso per ambiente                     |
-| `JWT_TTL_SECONDS`        | durata del token di login, in secondi                          | `3600`      | No           | `3600` in entrambi                                                   |
-| `ADMIN_EMAIL`            | email del primo amministratore, creato all'avvio se non esiste | nessuno     | No           | secret in TEST                                                       |
-| `ADMIN_PASSWORD`         | password del primo amministratore                              | nessuno     | No           | secret, mai nel repository                                           |
+| Variabile                      | Scopo                                                                                                                                | Default           | Obbligatoria | Ambiente(i)                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE`       | profilo Spring; sceglie anche il file `config/<profilo>.env`                                                                         | `dev`             | No           | DEV `dev`, TEST `test`                                                                                                      |
+| `POSTGRES_HOST`                | host del database visto dal backend                                                                                                  | `localhost`       | No           | DEV `localhost`, TEST `host.docker.internal` (il Pod esce sull'host)                                                        |
+| `POSTGRES_PORT`                | porta del database                                                                                                                   | `5432`            | No           | `5433` in entrambi (porta pubblicata da Docker Compose)                                                                     |
+| `POSTGRES_DB`                  | nome del database                                                                                                                    | nessuno           | Sì           | DEV `energymonitor`, TEST `energymonitor_test`                                                                              |
+| `POSTGRES_USER`                | utente del database                                                                                                                  | nessuno           | Sì           | uguale in tutti (secret in TEST)                                                                                            |
+| `POSTGRES_PASSWORD`            | password del database                                                                                                                | nessuno           | Sì           | secret, mai nel repository                                                                                                  |
+| `SOURCE_OFFLINE_AFTER_SECONDS` | secondi senza contatti dopo i quali una sorgente è considerata offline; usata anche per indicare dati non aggiornati nella dashboard | `300`             | No           | `300` in DEV e TEST                                                                                                         |
+| `ANTHROPIC_API_KEY`            | chiave del servizio AI per la spiegazione delle anomalie; vuota = AI disattivata, si usa solo la spiegazione a regole                | vuota             | No           | secret: DEV in `config/dev.env` (non versionato), TEST nel Secret facoltativo `energymonitor-ai-secret`; mai nel repository |
+| `AI_MODEL`                     | modello usato per la spiegazione AI                                                                                                  | `claude-opus-5-5` | No           | uguale in DEV e TEST                                                                                                        |
+| `AI_TIMEOUT_SECONDS`           | attesa massima della risposta AI; oltre si usa la spiegazione a regole (nessun nuovo tentativo)                                      | `10`              | No           | `10` in DEV e TEST                                                                                                          |
 
 Il frontend non legge variabili d'ambiente a runtime: chiama sempre `/api` sulla
 stessa origine. In DEV ci pensa il proxy di `ng serve` ([`frontend/proxy.conf.json`](../frontend/proxy.conf.json)
@@ -33,6 +33,15 @@ variabile `CORS_ORIGIN`.
 La build del frontend legge `config/config.json` (template:
 [`config.json.example`](../config.json.example)) per la licenza PrimeUI. Il
 file è escluso da Git.
+
+La spiegazione AI è facoltativa: senza `ANTHROPIC_API_KEY` il backend parte normalmente e
+`GET /api/anomalies/{id}/explanation` risponde con la spiegazione a regole. La chiave è un
+secret: non va in `config/test.env`, in `k8s/configmap.yaml` né nei log. In TEST si crea, solo se
+si vuole provare l'AI, il Secret dedicato:
+
+    kubectl create secret generic energymonitor-ai-secret --from-literal=ANTHROPIC_API_KEY=<chiave>
+
+Il Deployment lo legge con `optional: true`, quindi senza Secret il Pod parte comunque.
 
 ## Dove vive la configurazione, per ambiente
 
@@ -49,14 +58,27 @@ file è escluso da Git.
 `config/dev.env`, creato copiando il template:
 
 ```powershell
-Copy-Item .env.example config\dev.env
+Copy-Item .env.example config\dev.env   # Windows (PowerShell)
 ```
 
-Si compilano i valori, poi si avviano database e backend dalla root:
+```bash
+cp .env.example config/dev.env         # macOS e Linux
+```
+
+Si compilano i valori, poi si avviano database e backend dalla root.
+
+Windows (PowerShell):
 
 ```powershell
 docker compose --env-file .\config\dev.env up -d --build
 .\backend\gradlew.bat -p backend bootRun
+```
+
+macOS e Linux:
+
+```bash
+docker compose --env-file config/dev.env up -d --build
+./backend/gradlew -p backend bootRun
 ```
 
 Spring importa `config/dev.env` secondo
@@ -70,21 +92,32 @@ Le tabelle sono create o aggiornate da Hibernate all'avvio (vedi
 `k8s/configmap.yaml` riporta gli stessi valori: se si cambia uno, va cambiato
 anche l'altro. Utente e password arrivano dal Secret.
 
-Il database di TEST si crea una sola volta sul PostgreSQL di Compose:
+Il database di TEST si crea una sola volta sul PostgreSQL di Compose (stesso
+comando su tutti i sistemi):
 
-```powershell
+```
 docker exec energymonitor-postgres sh -c 'createdb -U "$POSTGRES_USER" energymonitor_test'
 ```
 
 La procedura di rilascio in TEST è in [deployment.md](deployment.md).
 
 Per avviare in locale il backend con il profilo `test`, bisogna fornire utente
-e password come variabili d'ambiente, perché `config/test.env` non li contiene:
+e password come variabili d'ambiente, perché `config/test.env` non li contiene.
+
+Windows (PowerShell):
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "test"; $env:POSTGRES_HOST = "localhost"
 $env:POSTGRES_USER = "energymonitor"; $env:POSTGRES_PASSWORD = "<password>"
 .\backend\gradlew.bat -p backend bootRun
+```
+
+macOS e Linux:
+
+```bash
+export SPRING_PROFILES_ACTIVE=test POSTGRES_HOST=localhost
+export POSTGRES_USER=energymonitor POSTGRES_PASSWORD="<password>"
+./backend/gradlew -p backend bootRun
 ```
 
 Le variabili d'ambiente del sistema prevalgono sui valori dei file `config/*.env`.
@@ -103,10 +136,19 @@ senza ricompilare: cambia solo la configurazione.
 
 Separazione dei dati: il dispositivo `AA:BB:CC:20:00:01`, registrato in TEST
 attraverso l'Ingress, è presente in `energymonitor_test` (1 riga) e assente in
-`energymonitor` di DEV (0 righe):
+`energymonitor` di DEV (0 righe). Gli apici intorno al MAC si scrivono in modo
+diverso nelle due shell.
+
+Windows (PowerShell):
 
 ```powershell
 docker exec energymonitor-postgres sh -c 'psql -U "$POSTGRES_USER" -d energymonitor_test -Atc "select count(*) from sensor_simulators where mac_address = ''AA:BB:CC:20:00:01''"'
+```
+
+macOS e Linux:
+
+```bash
+docker exec energymonitor-postgres sh -c 'psql -U "$POSTGRES_USER" -d energymonitor_test -Atc "select count(*) from sensor_simulators where mac_address = '\''AA:BB:CC:20:00:01'\''"'
 ```
 
 Durante la prova DEV è emerso un secondo guasto, non voluto: il proxy di
@@ -121,13 +163,37 @@ la 8443 indicata in [deployment.md](deployment.md).
 
 Non usano nessuno dei due ambienti. Gli unit test non hanno database, i test
 di integrazione avviano un PostgreSQL usa e getta con Testcontainers (serve
-Docker):
+Docker).
+
+Windows (PowerShell):
 
 ```powershell
 .\backend\gradlew.bat -p backend test              # unit
 .\backend\gradlew.bat -p backend integrationTest   # integrazione, PostgreSQL reale
 .\backend\gradlew.bat -p backend check             # tutti e due
 ```
+
+macOS e Linux:
+
+```bash
+./backend/gradlew -p backend test              # unit
+./backend/gradlew -p backend integrationTest   # integrazione, PostgreSQL reale
+./backend/gradlew -p backend check             # tutti e due
+```
+
+## Simulatore di dispositivi
+
+La configurazione dei dispositivi simulati è nel file `simulator/devices.json` (copia locale di
+`simulator/devices.example.json`, ignorata da Git): indirizzo del backend (`apiUrl`), intervallo
+di invio, passo dello storico e, per ogni dispositivo, IP, MAC, stato `offline` e grandezze con
+`min`/`max`. Variabili d'ambiente lette dal simulatore:
+
+| Variabile                      | Obbligatoria | Significato                                                                                     |
+| ------------------------------ | ------------ | ----------------------------------------------------------------------------------------------- |
+| `SIMULATOR_TOKEN`              | no           | token inviato come `Authorization: Bearer` su `GET`/`POST /api/simulators`                      |
+| `NODE_TLS_REJECT_UNAUTHORIZED` | no           | `0` solo in laboratorio verso l'Ingress TEST con certificato self-signed; mai in altri ambienti |
+
+Dettagli in [simulator/README.md](../simulator/README.md).
 
 ## Secret
 
@@ -192,12 +258,13 @@ rimasto da una configurazione precedente, con `POSTGRES_PORT=5432`.
 - **Verifica**:
     - `docker port energymonitor-postgres` → `5432/tcp -> 0.0.0.0:5433`.
       Il database è acceso e ascolta sulla **5433**.
-    - `Select-String POSTGRES_PORT config\dev.env` → `POSTGRES_PORT=5433`.
+    - `Select-String POSTGRES_PORT config\dev.env` (macOS e Linux:
+      `grep POSTGRES_PORT config/dev.env`) → `POSTGRES_PORT=5433`.
       Il file di DEV è corretto.
     - Il log dice invece `localhost:5432`. Quindi il valore effettivo arriva da
       un'altra sorgente. In `application.properties`, `spring.config.import`
       carica anche `./.env` e `../.env` dopo `config/<profilo>.env`.
-    - `Get-Content .env` → `POSTGRES_PORT=5432`.
+    - `Get-Content .env` (macOS e Linux: `cat .env`) → `POSTGRES_PORT=5432`.
 - **Causa**: il `.env` legacy nella root viene importato dopo
   `config/dev.env` e sovrascrive la porta corretta con `5432`.
 - **Correzione**: cancellato `.env` dalla root (una sola modifica). Al nuovo

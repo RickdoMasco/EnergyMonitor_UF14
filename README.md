@@ -10,7 +10,7 @@
 |              | _Emanuele Rossi -- "Backend developer e DevOps"_     |
 |              | _Sebastiano Dalpez -- "Full Stack developer"_        |
 | **Data**     | _30/09/2026_                                         |
-| **Versione** | _v0.1_                                               |
+| **Versione** | _v1.1.0_                                             |
 
 ## Cosa fa questo progetto
 
@@ -42,8 +42,9 @@ sono descritti in [`docs/architecture-v1.md`](./docs/architecture-v1.md).
 
 ## Avvio
 
-Prerequisiti: JDK 21, Node.js con npm. Per il database locale con Docker serve
-Docker Desktop in modalità **Linux containers**; in alternativa va bene
+Prerequisiti: JDK 21, Node.js 24 LTS con npm (la stessa versione di Docker e
+CI; con Node 25 npm stampa avvisi `EBADENGINE`). Per il database locale con
+Docker serve Docker Desktop in modalità **Linux containers**; in alternativa va bene
 un'istanza PostgreSQL già disponibile.
 
 Ogni ambiente ha la sua guida. Parti da qui e apri quella che ti serve:
@@ -52,14 +53,37 @@ Ogni ambiente ha la sua guida. Parti da qui e apri quella che ti serve:
 | ------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Sviluppo locale     | [backend/README.md](./backend/README.md) + [frontend/README.md](./frontend/README.md) | Backend su `:8080`, frontend su `:4200`, PostgreSQL in Docker |
 | Kubernetes          | [K8S_README.md](./K8S_README.md)                                                      | Backend e frontend nel cluster, PostgreSQL in Docker          |
+| Simulatore          | [simulator/README.md](./simulator/README.md)                                          | Più dispositivi simulati che inviano misure via API REST      |
 | Configurazione      | [docs/configuration.md](./docs/configuration.md)                                      | Variabili d'ambiente, file `config/*.env`, profili Spring     |
 | Rilascio e rollback | [docs/deployment.md](./docs/deployment.md)                                            | Procedura di rilascio, checklist, rollback                    |
 
-**Prima di tutto**, crea i file di configurazione locali (ignorati da Git):
+I comandi delle guide sono scritti per Windows (PowerShell) e per macOS e Linux
+(bash o zsh). Quando le due versioni sono uguali c'è un solo blocco. Le differenze
+principali:
+
+| Cosa                    | Windows (PowerShell)                 | macOS e Linux                    |
+| ----------------------- | ------------------------------------ | -------------------------------- |
+| Gradle del backend      | `.\backend\gradlew.bat -p backend …` | `./backend/gradlew -p backend …` |
+| Copiare un file         | `Copy-Item a b`                      | `cp a b`                         |
+| Separatore dei percorsi | `config\dev.env`                     | `config/dev.env`                 |
+| Variabile d'ambiente    | `$env:NOME = "valore"`               | `export NOME=valore`             |
+| Comando su più righe    | `` ` `` a fine riga                  | `\` a fine riga                  |
+| `curl`                  | `curl.exe`                           | `curl`                           |
+
+**Prima di tutto**, crea i file di configurazione locali (ignorati da Git).
+
+Windows (PowerShell):
 
 ```powershell
 Copy-Item .env.example config\dev.env
 Copy-Item config.json.example config.json
+```
+
+macOS e Linux:
+
+```bash
+cp .env.example config/dev.env
+cp config.json.example config.json
 ```
 
 Poi compila `config/dev.env` con i valori PostgreSQL e `config.json` con la
@@ -71,15 +95,17 @@ variabili sono in [docs/configuration.md](./docs/configuration.md).
 
 ### Test
 
-| Componente            | Comando                                            | Note                                               |
-| --------------------- | -------------------------------------------------- | -------------------------------------------------- |
-| Backend, unit         | `.\backend\gradlew.bat -p backend test`            | nessun database, nessun Docker                     |
-| Backend, integrazione | `.\backend\gradlew.bat -p backend integrationTest` | PostgreSQL reale con Testcontainers (serve Docker) |
-| Backend, tutto        | `.\backend\gradlew.bat -p backend check`           | unit + integrazione                                |
-| Frontend              | `npm run test` (da `frontend/`)                    | Vitest via Angular CLI                             |
+| Componente            | Windows (PowerShell)                               | macOS e Linux                                  | Note                                               |
+| --------------------- | -------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- |
+| Backend, unit         | `.\backend\gradlew.bat -p backend test`            | `./backend/gradlew -p backend test`            | nessun database, nessun Docker                     |
+| Backend, integrazione | `.\backend\gradlew.bat -p backend integrationTest` | `./backend/gradlew -p backend integrationTest` | PostgreSQL reale con Testcontainers (serve Docker) |
+| Backend, tutto        | `.\backend\gradlew.bat -p backend check`           | `./backend/gradlew -p backend check`           | unit + integrazione                                |
+| Frontend              | `npm run test` (da `frontend/`)                    | `npm run test` (da `frontend/`)                | Vitest via Angular CLI                             |
+| Simulatore            | `node --test` (da `simulator/`)                    | `node --test` (da `simulator/`)                | nessun backend richiesto                           |
 
 Il backend risponde su `http://localhost:8080`; se la porta è occupata,
-avvialo con `.\backend\gradlew.bat -p backend bootRun --args='--server.port=18080'`.
+avvialo con `.\backend\gradlew.bat -p backend bootRun --args='--server.port=18080'`
+(macOS e Linux: `./backend/gradlew -p backend bootRun --args='--server.port=18080'`).
 Gli endpoint implementati sono in [`docs/API.md`](./docs/API.md). Per fermare
 PostgreSQL usa `docker compose down` (i dati restano nel volume
 `postgres-data`); `docker compose down -v` elimina anche il volume.
@@ -184,6 +210,15 @@ npm exec -- prettier --write "**/*.md"
 │       ├── index.html
 │       ├── main.ts
 │       └── styles.css
+├── simulator/             simulatore Node.js di più dispositivi (nessuna dipendenza)
+│   ├── README.md
+│   ├── package.json
+│   ├── devices.example.json   configurazione d'esempio (devices.json è locale, ignorato da Git)
+│   ├── simulator.js
+│   ├── values.js
+│   ├── helpers.js
+│   └── *.test.js
+
 └── docs/                  documentazione funzionale e tecnica
     ├── API.md
     ├── ai-usage.md
@@ -225,14 +260,20 @@ frontend.
 
 ## Stato del progetto
 
-Il backend implementa l'API v0.1 per registrare/elencare simulatori e
-acquisire misure (`POST/GET /api/simulators`, `POST /api/measurements`).
-L'interfaccia Angular include le route home, sensori attivi e dashboard; le
-API per dashboard, edifici e gruppi sono ancora proposte e non implementate
-nel backend. Il modello utenti/ruoli e l'autenticazione BCrypt sono
-documentazione di progetto, non funzionalità backend già disponibili. Per
-stato e dettagli dei contratti, consulta [docs/API.md](./docs/API.md),
-[docs/architecture-v1.md](./docs/architecture-v1.md) e
+Il backend implementa tutte le funzionalità della richiesta del cliente:
+acquisizione e validazione delle misure, edifici e gruppi di dispositivi,
+consultazione di ultimi valori e storico, soglie con audit delle modifiche,
+anomalie con presa visione, dashboard di sintesi per edificio o gruppo, stato
+online/offline delle sorgenti separato dalla piattaforma e spiegazione delle
+anomalie (a regole, con AI facoltativa). Il simulatore (`simulator/`) invia
+misure da più dispositivi, con uno storico per mostrare i trend. L'interfaccia
+Angular ha una pagina per ogni funzione, raggiungibile dalla home.
+
+Resta da completare l'autenticazione con i ruoli (RBAC, branch
+`feature/implementazione-RBAC`): oggi gli endpoint sono aperti e l'autore delle
+modifiche arriva dall'header `X-Autore`. Dettagli dei contratti in
+[docs/API.md](./docs/API.md), architettura in
+[docs/architecture-v1.md](./docs/architecture-v1.md), modello dati in
 [docs/data-model.md](./docs/data-model.md).
 
 ## Come contribuire

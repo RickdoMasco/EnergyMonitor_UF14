@@ -15,6 +15,7 @@ import it.energymonitor.backend.api.BackendController;
 import it.energymonitor.backend.api.RequestOutcomeLogger;
 import it.energymonitor.backend.domain.IngestionOutcome;
 import it.energymonitor.backend.domain.ValidationLimits;
+import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.QuantityRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
@@ -41,6 +42,9 @@ class MeasurementApiTests {
 
 	@Autowired
 	private BackendService service;
+
+	@Autowired
+	private AnomalyRepository anomalyRepository;
 
 	@Autowired
 	private MeasurementRepository measurementRepository;
@@ -307,6 +311,7 @@ class MeasurementApiTests {
 	}
 
 	private void clearDatabase() {
+		anomalyRepository.deleteAll();
 		measurementRepository.deleteAll();
 		quantityRepository.deleteAll();
 		simulatorRepository.deleteAll();

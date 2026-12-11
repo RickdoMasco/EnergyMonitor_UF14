@@ -29,7 +29,72 @@
     <i class="pi pi-chart-line text-3xl"></i>
   </button>
 
-  @if (checkUserRole("Administrator") === true){
+  @if (checkUserRole("Administrator") || checkUserRole("Manager") ){
+  <button
+    pButton
+    type="button"
+    routerLink="/edifici"
+    severity="secondary"
+    class="px-10 py-5 text-2xl font-extrabold rounded-2xl shadow-xl bg-slate-700 text-white hover:bg-slate-800 flex items-center justify-center gap-4 transition-all duration-200"
+  >
+    Edifici e gruppi
+    <i class="pi pi-building text-3xl"></i>
+  </button>
+  }
+
+  @if (checkUserRole("Administrator") || checkUserRole("Operator") ){
+  <button
+    pButton
+    type="button"
+    routerLink="/stato-sorgenti"
+    severity="secondary"
+    class="px-10 py-5 text-2xl font-extrabold rounded-2xl shadow-xl bg-teal-600 hover:bg-teal-700 text-white flex items-center justify-center gap-4 transition-all duration-200"
+  >
+    Stato sorgenti
+    <i class="pi pi-wifi text-3xl"></i>
+  </button>
+  }
+
+   @if (checkUserRole("Administrator") || checkUserRole("Operator") ){
+  <button
+    pButton
+    type="button"
+    routerLink="/misure"
+    severity="secondary"
+    class="px-10 py-5 text-2xl font-extrabold rounded-2xl shadow-xl bg-cyan-700 hover:bg-cyan-800 text-white flex items-center justify-center gap-4 transition-all duration-200"
+  >
+    Misure
+    <i class="pi pi-history text-3xl"></i>
+  </button>
+  }
+
+   @if (checkUserRole("Administrator") || checkUserRole("Manager") ){
+  <button
+    pButton
+    type="button"
+    routerLink="/soglie"
+    severity="secondary"
+    class="px-10 py-5 text-2xl font-extrabold rounded-2xl shadow-xl bg-amber-500 hover:bg-amber-600 text-white flex items-center justify-center gap-4 transition-all duration-200"
+  >
+    Soglie
+    <i class="pi pi-sliders-h text-3xl"></i>
+  </button>
+  }
+
+   @if (checkUserRole("Administrator") || checkUserRole("Operator") ){
+  <button
+    pButton
+    type="button"
+    routerLink="/anomalie"
+    severity="secondary"
+    class="px-10 py-5 text-2xl font-extrabold rounded-2xl shadow-xl bg-red-600 hover:bg-red-700 text-white flex items-center justify-center gap-4 transition-all duration-200"
+  >
+    Anomalie
+    <i class="pi pi-exclamation-triangle text-3xl"></i>
+  </button>
+  }
+  
+   @if (checkUserRole("Administrator")){
   <button
     pButton
     type="button"
@@ -42,7 +107,6 @@
   </button>
   }
 
-  <!-- @if(checkUserRole("Administrator")) -->
   @if(checkUserRole("Administrator")){
   <button
     pButton

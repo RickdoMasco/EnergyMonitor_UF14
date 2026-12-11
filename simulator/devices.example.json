@@ -1,0 +1,95 @@
+{
+    "apiUrl": "http://localhost:8080",
+    "intervalSeconds": 10,
+    "historyStepMinutes": 60,
+    "devices": [
+        {
+            "name": "Contatore uffici piano terra",
+            "ipAddress": "192.168.10.11",
+            "macAddress": "02:00:00:00:10:11",
+            "offline": false,
+            "quantities": [
+                {
+                    "quantity": "energy_consumption",
+                    "unit": "kWh",
+                    "min": 0.5,
+                    "max": 12
+                },
+                { "quantity": "power", "unit": "kW", "min": 1, "max": 25 },
+                {
+                    "quantity": "temperature",
+                    "unit": "Cel",
+                    "min": 18,
+                    "max": 26
+                },
+                { "quantity": "humidity", "unit": "%", "min": 30, "max": 60 }
+            ]
+        },
+        {
+            "name": "Contatore laboratorio",
+            "ipAddress": "192.168.10.12",
+            "macAddress": "02:00:00:00:10:12",
+            "offline": false,
+            "quantities": [
+                {
+                    "quantity": "energy_consumption",
+                    "unit": "kWh",
+                    "min": 2,
+                    "max": 30
+                },
+                { "quantity": "power", "unit": "kW", "min": 5, "max": 60 },
+                {
+                    "quantity": "temperature",
+                    "unit": "Cel",
+                    "min": 19,
+                    "max": 28
+                },
+                { "quantity": "humidity", "unit": "%", "min": 35, "max": 55 }
+            ]
+        },
+        {
+            "name": "Sensore magazzino",
+            "ipAddress": "192.168.10.13",
+            "macAddress": "02:00:00:00:10:13",
+            "offline": false,
+            "quantities": [
+                {
+                    "quantity": "energy_consumption",
+                    "unit": "kWh",
+                    "min": 0.2,
+                    "max": 5
+                },
+                { "quantity": "power", "unit": "kW", "min": 0.5, "max": 8 },
+                {
+                    "quantity": "temperature",
+                    "unit": "Cel",
+                    "min": 8,
+                    "max": 22
+                },
+                { "quantity": "humidity", "unit": "%", "min": 40, "max": 80 }
+            ]
+        },
+        {
+            "name": "Contatore palestra (spento)",
+            "ipAddress": "192.168.10.14",
+            "macAddress": "02:00:00:00:10:14",
+            "offline": true,
+            "quantities": [
+                {
+                    "quantity": "energy_consumption",
+                    "unit": "kWh",
+                    "min": 0.5,
+                    "max": 15
+                },
+                { "quantity": "power", "unit": "kW", "min": 1, "max": 30 },
+                {
+                    "quantity": "temperature",
+                    "unit": "Cel",
+                    "min": 16,
+                    "max": 24
+                },
+                { "quantity": "humidity", "unit": "%", "min": 35, "max": 70 }
+            ]
+        }
+    ]
+}

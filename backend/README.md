@@ -21,16 +21,24 @@ esiste già. Dettagli in
 [docs/API.md](../docs/API.md#autenticazione-e-ruoli).
 
 Per lo sviluppo locale senza un PostgreSQL già installato, avvia il database
-Docker:
+Docker (stesso comando su Windows, macOS e Linux):
 
-```powershell
-docker compose --env-file .\config\dev.env up -d --build
+```
+docker compose --env-file config/dev.env up -d --build
 ```
 
-Poi avvia Spring Boot in un altro terminale:
+Poi avvia Spring Boot in un altro terminale.
+
+Windows (PowerShell):
 
 ```powershell
 .\backend\gradlew.bat -p backend bootRun
+```
+
+macOS e Linux:
+
+```bash
+./backend/gradlew -p backend bootRun
 ```
 
 Il profilo predefinito è `dev`; l'applicazione legge `config/dev.env` e
@@ -43,10 +51,20 @@ migrazioni SQL manuali. La scelta e i suoi limiti sono in
 
 ## Test
 
+Windows (PowerShell):
+
 ```powershell
 .\backend\gradlew.bat -p backend test              # unit: src/test, senza database
 .\backend\gradlew.bat -p backend integrationTest   # integrazione: src/integrationTest, PostgreSQL reale
 .\backend\gradlew.bat -p backend check             # tutti e due
+```
+
+macOS e Linux:
+
+```bash
+./backend/gradlew -p backend test              # unit: src/test, senza database
+./backend/gradlew -p backend integrationTest   # integrazione: src/integrationTest, PostgreSQL reale
+./backend/gradlew -p backend check             # tutti e due
 ```
 
 Gli unit test verificano la logica senza Spring né database. I test di

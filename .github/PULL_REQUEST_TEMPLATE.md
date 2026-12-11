@@ -16,7 +16,7 @@ Closes #
 
 <!-- Come si verifica: comandi eseguiti, test, passi manuali. -->
 
-- [ ] Test backend, unit + integrazione (serve Docker): `.\backend\gradlew.bat -p backend check`
+- [ ] Test backend, unit + integrazione (serve Docker): `.\backend\gradlew.bat -p backend check` (macOS e Linux: `./backend/gradlew -p backend check`)
 - [ ] Test frontend: `npm run test` (dalla cartella `frontend`)
 - [ ] Passi manuali:
 

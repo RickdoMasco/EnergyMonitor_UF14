@@ -43,6 +43,9 @@ class BackendServiceTests {
 	private MeasurementRepository measurementRepository;
 
 	@Mock
+	private AnomalyService anomalyService;
+
+	@Mock
 	private UserRepository userRepository;
 
 	@Mock
@@ -61,8 +64,8 @@ class BackendServiceTests {
 
 	@BeforeEach
 	void setUp() {
-		service = new BackendService(simulatorRepository, quantityRepository, measurementRepository,
-				userRepository, roleRepository, userRoleRepository, jwtService, passwordEncoder);
+		service = new BackendService(simulatorRepository, quantityRepository, measurementRepository, 
+			userRepository, roleRepository, userRoleRepository, jwtService, passwordEncoder, anomalyService);
 	}
 
 	@Test
@@ -144,6 +147,18 @@ class BackendServiceTests {
 		when(measurementRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
 		assertEquals(measuredAt, service.createMeasurement(measurement(1L, 21.5, measuredAt)).measuredAt());
+	}
+
+	@Test
+	void evaluatesThresholdsOnTheAcceptedMeasurement() {
+		when(simulatorRepository.findById(1L)).thenReturn(Optional.of(simulator()));
+		when(quantityRepository.findByNameIgnoreCase("temperature"))
+				.thenReturn(Optional.of(new QuantityEntity("temperature")));
+		when(measurementRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+
+		service.createMeasurement(measurement(1L, 21.5, null));
+
+		verify(anomalyService).evaluate(any());
 	}
 
 	private static CreateMeasurement measurement(Long simulatorId, double value, Instant measuredAt) {

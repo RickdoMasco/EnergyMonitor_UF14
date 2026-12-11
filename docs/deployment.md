@@ -16,8 +16,8 @@ cluster, nel container Docker Compose sull'host, con un database dedicato
 
 | Componente               | Dove                                | Immagine / porta                |
 | ------------------------ | ----------------------------------- | ------------------------------- |
-| Backend Spring Boot      | Deployment `energymonitor-backend`  | `energymonitor-backend:0.3.0`   |
-| Frontend Angular (Nginx) | Deployment `energymonitor-frontend` | `energymonitor-frontend:0.1.0`  |
+| Backend Spring Boot      | Deployment `energymonitor-backend`  | `energymonitor-backend:1.1.0`   |
+| Frontend Angular (Nginx) | Deployment `energymonitor-frontend` | `energymonitor-frontend:1.1.0`  |
 | PostgreSQL               | Docker Compose, fuori dal cluster   | 5433 host / 5432 container      |
 | Ingress NGINX            | namespace `ingress-nginx`           | 443 (HTTPS), 80 rediretto a 443 |
 
@@ -41,6 +41,8 @@ e instrada per path:
 Certificato self-signed, valido 365 giorni. Chiave e certificato restano in
 `k8s/tls/`, cartella esclusa da Git: si generano su ogni PC.
 
+Windows (PowerShell):
+
 ```powershell
 New-Item -ItemType Directory -Force k8s\tls
 openssl req -x509 -nodes -newkey rsa:2048 -days 365 `
@@ -50,20 +52,35 @@ kubectl create secret tls energymonitor-tls `
   --cert=k8s/tls/energymonitor.local.crt --key=k8s/tls/energymonitor.local.key
 ```
 
-`openssl` è incluso in Git for Windows (`C:\Program Files\Git\usr\bin`).
+macOS e Linux:
+
+```bash
+mkdir -p k8s/tls
+openssl req -x509 -nodes -newkey rsa:2048 -days 365 \
+  -keyout k8s/tls/energymonitor.local.key -out k8s/tls/energymonitor.local.crt \
+  -subj "/CN=energymonitor.local" -addext "subjectAltName=DNS:energymonitor.local"
+kubectl create secret tls energymonitor-tls \
+  --cert=k8s/tls/energymonitor.local.crt --key=k8s/tls/energymonitor.local.key
+```
+
+Su Windows `openssl` è incluso in Git for Windows (`C:\Program Files\Git\usr\bin`);
+su macOS e Linux è già installato.
 
 ### Accesso
 
-```powershell
+```
 kubectl -n ingress-nginx port-forward service/ingress-nginx-controller 8443:443
 ```
 
-Per aprirlo dal browser, aggiungere a `C:\Windows\System32\drivers\etc\hosts`
-(serve un editor avviato come amministratore) la riga
+Per aprirlo dal browser, aggiungere al file hosts la riga
 `127.0.0.1 energymonitor.local`, poi aprire `https://energymonitor.local:8443/`.
+Il file è `C:\Windows\System32\drivers\etc\hosts` su Windows (serve un
+editor avviato come amministratore) e `/etc/hosts` su macOS e Linux (si modifica
+con `sudo`, ad esempio `sudo nano /etc/hosts`).
 Il browser avvisa che il certificato è self-signed: è atteso in laboratorio.
 
-Senza toccare il file hosts, da terminale:
+Senza toccare il file hosts, da terminale (su macOS e Linux `curl` al posto di
+`curl.exe`):
 
 ```powershell
 curl.exe -k --resolve energymonitor.local:8443:127.0.0.1 https://energymonitor.local:8443/api/simulators
@@ -77,13 +94,17 @@ Comandi dalla root del repository. `<versione>` è un tag semantico
 1. Verificare che tutti i test passino (unit e integrazione, serve Docker):
 
     ```powershell
-    .\backend\gradlew.bat -p backend check
+    .\backend\gradlew.bat -p backend check   # Windows (PowerShell)
+    ```
+
+    ```bash
+    ./backend/gradlew -p backend check       # macOS e Linux
     ```
 
 2. Costruire il JAR e l'immagine del componente da rilasciare:
 
     ```powershell
-    .\backend\gradlew.bat -p backend bootJar
+    .\backend\gradlew.bat -p backend bootJar   # su macOS e Linux: ./backend/gradlew -p backend bootJar
     docker build -f docker/backend/Dockerfile -t energymonitor-backend:<versione> ./backend
     docker build -f docker/frontend/Dockerfile -t energymonitor-frontend:<versione> ./
     ```
@@ -92,20 +113,20 @@ Comandi dalla root del repository. `<versione>` è un tag semantico
    applicati (primo rilascio, vedi [K8S_README.md](../K8S_README.md)).
 
 4. Aggiornare l'immagine e annotare il motivo del rilascio, che finisce nella
-   history:
+   history (stessi comandi su tutti i sistemi):
 
-    ```powershell
+    ```
     kubectl set image deployment/energymonitor-backend energymonitor-backend=energymonitor-backend:<versione>
     kubectl annotate deployment/energymonitor-backend kubernetes.io/change-cause="rilascio <versione>: <cosa cambia>" --overwrite
     ```
 
 5. Osservare il rollout:
 
-    ```powershell
+    ```
     kubectl rollout status deployment/energymonitor-backend --timeout=180s
     ```
 
-6. Verifica post-rilascio:
+6. Verifica post-rilascio (su macOS e Linux `curl` al posto di `curl.exe`):
 
     ```powershell
     curl.exe -k -I --resolve energymonitor.local:8443:127.0.0.1 https://energymonitor.local:8443/
@@ -122,7 +143,7 @@ Comandi dalla root del repository. `<versione>` è un tag semantico
 
     ```powershell
     kubectl port-forward service/energymonitor-backend 18080:8080
-    curl.exe http://localhost:18080/actuator/health
+    curl.exe http://localhost:18080/actuator/health   # macOS e Linux: curl
     ```
 
 7. Aggiornare manifest e registro: il tag in `k8s/deployment-*.yaml` deve
@@ -132,9 +153,9 @@ Comandi dalla root del repository. `<versione>` è un tag semantico
 
 **Criterio:** si torna indietro se il passo 5 non termina entro il timeout o
 se il passo 6 non passa (l'app non risponde, routing sbagliato, errori nuovi
-nei log).
+nei log). Stessi comandi su tutti i sistemi:
 
-```powershell
+```
 kubectl rollout undo deployment/energymonitor-backend
 kubectl rollout status deployment/energymonitor-backend --timeout=180s
 kubectl rollout history deployment/energymonitor-backend
@@ -205,7 +226,7 @@ out`. Verifica: `UP`, e il secondo MAC in altro formato ora riceve
 
 ### Prima
 
-- [ ] `.\backend\gradlew.bat -p backend check` superato (unit + integrazione)
+- [ ] `.\backend\gradlew.bat -p backend check` (macOS e Linux: `./backend/gradlew -p backend check`) superato (unit + integrazione)
 - [ ] Immagine taggata con versione, non `latest` né `local`
 - [ ] ConfigMap allineata a `config/test.env`
 - [ ] Secret `energymonitor-postgres-secret` (con `JWT_SECRET`) e `energymonitor-tls` presenti
