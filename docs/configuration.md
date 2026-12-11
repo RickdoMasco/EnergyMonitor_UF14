@@ -197,10 +197,11 @@ Dettagli in [simulator/README.md](../simulator/README.md).
 
 ## Secret
 
-| Valore                               | DEV                                               | TEST                                                                                                                                                                                      |
-| ------------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`, `POSTGRES_USER` | `config/dev.env`, escluso da Git (`config/*.env`) | Secret `energymonitor-postgres-secret`, applicato da `k8s/energymonitor-postgres-secret.local.yaml` (escluso da Git), template in [`k8s/secret-example.yaml`](../k8s/secret-example.yaml) |
-| Licenza PrimeUI                      | `config/config.json`, escluso da Git              | stesso file, copiato nell'immagine del frontend in build                                                                                                                                  |
+| Valore                                        | DEV                                               | TEST                                                                                                                                                                                      |
+| --------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`, `POSTGRES_USER`          | `config/dev.env`, escluso da Git (`config/*.env`) | Secret `energymonitor-postgres-secret`, applicato da `k8s/energymonitor-postgres-secret.local.yaml` (escluso da Git), template in [`k8s/secret-example.yaml`](../k8s/secret-example.yaml) |
+| `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | `config/dev.env`                                  | stesso Secret `energymonitor-postgres-secret`                                                                                                                                             |
+| Licenza PrimeUI                               | `config/config.json`, escluso da Git              | stesso file, copiato nell'immagine del frontend in build                                                                                                                                  |
 
 Nel repository ci sono solo segnaposto (`.env.example`,
 `k8s/secret-example.yaml`, `config.json.example`). Il Secret di Kubernetes è
@@ -211,8 +212,8 @@ cambiata la password.
 
 ## Comportamento all'avvio
 
-All'avvio il backend controlla `POSTGRES_DB`, `POSTGRES_USER` e
-`POSTGRES_PASSWORD`
+All'avvio il backend controlla `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD` e `JWT_SECRET`
 ([`RequiredConfigurationCheck`](../backend/src/main/java/it/energymonitor/backend/config/RequiredConfigurationCheck.java)).
 Se ne manca una, o è vuota, scrive il nome di tutte quelle mancanti e termina
 con codice 1, prima di provare a collegarsi al database:
@@ -223,7 +224,11 @@ java.lang.IllegalStateException: Configurazione mancante: POSTGRES_USER, POSTGRE
 ```
 
 Output reale del 01/12/2026, ottenuto avviando il jar con
-`SPRING_PROFILES_ACTIVE=test` senza fornire utente e password.
+`SPRING_PROFILES_ACTIVE=test` senza fornire utente e password, prima che
+`JWT_SECRET` entrasse tra le variabili controllate. Un `JWT_SECRET` presente ma
+più corto di 32 byte ferma comunque l'avvio, con un errore `WeakKeyException`.
+Senza `ADMIN_EMAIL` e `ADMIN_PASSWORD` il backend parte, ma non crea il primo
+amministratore e lo segnala nei log.
 
 Senza questo controllo, l'errore arrivava più tardi come
 `Unable to determine Dialect without JDBC metadata`, che non nomina la variabile

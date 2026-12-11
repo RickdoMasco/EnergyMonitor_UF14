@@ -10,12 +10,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import it.energymonitor.backend.domain.RoleNames;
 import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.AuditLogRepository;
 import it.energymonitor.backend.persistence.repository.BuildingRepository;
 import it.energymonitor.backend.persistence.repository.DeviceGroupRepository;
 import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
+import it.energymonitor.backend.service.JwtService;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -53,6 +57,13 @@ class MeasurementQueryApiTests {
 
 	@Autowired
 	private DeviceGroupRepository groupRepository;
+
+	@Autowired
+	private JwtService jwtService;
+
+	private String bearer(String role) {
+		return "Bearer " + jwtService.CreateJWT("test@test.local", List.of(role));
+	}
 
 	@Autowired
 	private AuditLogRepository auditRepository;
@@ -97,7 +108,7 @@ class MeasurementQueryApiTests {
 
 	@Test
 	void returnsWholeHistoryInAscendingOrder() throws Exception {
-		mvc.perform(get("/api/measurements"))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(6))
 				.andExpect(jsonPath("$[*].measuredAt", contains(
@@ -108,7 +119,7 @@ class MeasurementQueryApiTests {
 
 	@Test
 	void filtersBySimulatorAndQuantityIgnoringCase() throws Exception {
-		mvc.perform(get("/api/measurements")
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.param("simulatorId", String.valueOf(first))
 						.param("quantity", "POWER"))
 				.andExpect(status().isOk())
@@ -118,12 +129,12 @@ class MeasurementQueryApiTests {
 
 	@Test
 	void filtersByBuildingAndGroup() throws Exception {
-		mvc.perform(get("/api/measurements").param("buildingId", String.valueOf(south)))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("buildingId", String.valueOf(south)))
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].simulatorId").value(third));
-		mvc.perform(get("/api/measurements").param("buildingId", String.valueOf(north)))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("buildingId", String.valueOf(north)))
 				.andExpect(jsonPath("$.length()").value(5));
-		mvc.perform(get("/api/measurements")
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.param("groupId", String.valueOf(hvac))
 						.param("quantity", "power"))
 				.andExpect(jsonPath("$[*].value", contains(1.0, 1.5, 7.0, 2.0)));
@@ -131,18 +142,18 @@ class MeasurementQueryApiTests {
 
 	@Test
 	void filtersByPeriodWithInclusiveBounds() throws Exception {
-		mvc.perform(get("/api/measurements").param("from", T2).param("to", T2))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("from", T2).param("to", T2))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(3))
 				.andExpect(jsonPath("$[*].measuredAt", everyItem(is(T2))));
-		mvc.perform(get("/api/measurements").param("from", T3))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("from", T3))
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].value").value(2.0));
 	}
 
 	@Test
 	void limitKeepsTheMostRecentMeasurementsInAscendingOrder() throws Exception {
-		mvc.perform(get("/api/measurements")
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.param("simulatorId", String.valueOf(first))
 						.param("quantity", "power")
 						.param("limit", "2"))
@@ -152,7 +163,7 @@ class MeasurementQueryApiTests {
 
 	@Test
 	void latestReturnsOneValuePerSimulatorAndQuantity() throws Exception {
-		mvc.perform(get("/api/measurements/latest"))
+		mvc.perform(get("/api/measurements/latest").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(4))
 				.andExpect(jsonPath("$[0].simulatorId").value(first))
@@ -161,9 +172,9 @@ class MeasurementQueryApiTests {
 				.andExpect(jsonPath("$[1].quantity").value("temperature"))
 				.andExpect(jsonPath("$[2].simulatorId").value(second))
 				.andExpect(jsonPath("$[3].simulatorId").value(third));
-		mvc.perform(get("/api/measurements/latest").param("groupId", String.valueOf(hvac)))
+		mvc.perform(get("/api/measurements/latest").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("groupId", String.valueOf(hvac)))
 				.andExpect(jsonPath("$.length()").value(3));
-		mvc.perform(get("/api/measurements/latest")
+		mvc.perform(get("/api/measurements/latest").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.param("buildingId", String.valueOf(north))
 						.param("simulatorId", String.valueOf(second)))
 				.andExpect(jsonPath("$.length()").value(1))
@@ -172,31 +183,33 @@ class MeasurementQueryApiTests {
 
 	@Test
 	void rejectsInvalidParameters() throws Exception {
-		mvc.perform(get("/api/measurements").param("from", T3).param("to", T1))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("from", T3).param("to", T1))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errore").value("from non può essere successivo a to"));
-		mvc.perform(get("/api/measurements").param("limit", "0"))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("limit", "0"))
 				.andExpect(status().isBadRequest());
-		mvc.perform(get("/api/measurements").param("limit", "10001"))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("limit", "10001"))
 				.andExpect(status().isBadRequest());
-		mvc.perform(get("/api/measurements").param("from", "ieri"))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("from", "ieri"))
 				.andExpect(status().isBadRequest());
 	}
 
 	@Test
 	void rejectsUnknownReferences() throws Exception {
-		mvc.perform(get("/api/measurements").param("buildingId", String.valueOf(UNKNOWN_ID)))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("buildingId", String.valueOf(UNKNOWN_ID)))
 				.andExpect(status().isUnprocessableEntity())
 				.andExpect(jsonPath("$.errore").value("edificio non trovato: " + UNKNOWN_ID));
-		mvc.perform(get("/api/measurements").param("groupId", String.valueOf(UNKNOWN_ID)))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("groupId", String.valueOf(UNKNOWN_ID)))
 				.andExpect(status().isUnprocessableEntity());
-		mvc.perform(get("/api/measurements/latest").param("simulatorId", String.valueOf(UNKNOWN_ID)))
+		mvc.perform(get("/api/measurements/latest").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("simulatorId", String.valueOf(UNKNOWN_ID)))
 				.andExpect(status().isUnprocessableEntity())
 				.andExpect(jsonPath("$.errore").value("dispositivo non trovato: " + UNKNOWN_ID));
 	}
 
 	private long createId(String path, String body) throws Exception {
-		String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+		String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
+						.content(body))
 				.andExpect(status().isCreated())
 				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(response, "$.id")).longValue();
@@ -210,6 +223,7 @@ class MeasurementQueryApiTests {
 	private void assign(long simulatorId, Long buildingId, Long groupId) throws Exception {
 		mvc.perform(put("/api/simulators/" + simulatorId + "/assignment")
 						.contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.content("{\"buildingId\":" + buildingId + ",\"groupId\":" + groupId + "}"))
 				.andExpect(status().isOk());
 	}
@@ -217,6 +231,7 @@ class MeasurementQueryApiTests {
 	private void sendMeasurement(long simulatorId, String quantity, double value, String unit,
 			String measuredAt) throws Exception {
 		mvc.perform(post("/api/measurements").contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.content("{\"simulatorId\":" + simulatorId + ",\"quantity\":\"" + quantity
 								+ "\",\"value\":" + value + ",\"unit\":\"" + unit
 								+ "\",\"measuredAt\":\"" + measuredAt + "\"}"))

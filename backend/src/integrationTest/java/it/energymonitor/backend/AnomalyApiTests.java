@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import it.energymonitor.backend.domain.RoleNames;
 import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.AuditLogRepository;
 import it.energymonitor.backend.persistence.repository.BuildingRepository;
@@ -15,6 +16,8 @@ import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
 import it.energymonitor.backend.persistence.repository.ThresholdRepository;
 import it.energymonitor.backend.service.AuditService;
+import it.energymonitor.backend.service.JwtService;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -57,6 +61,13 @@ class AnomalyApiTests {
 	@Autowired
 	private AuditLogRepository auditRepository;
 
+	@Autowired
+	private JwtService jwtService;
+
+	private String bearer(String role) {
+		return "Bearer " + jwtService.CreateJWT("test@test.local", List.of(role));
+	}
+
 	private long north;
 	private long south;
 	private long northDevice;
@@ -91,13 +102,13 @@ class AnomalyApiTests {
 	@Test
 	void exceedingAThresholdGeneratesAVisibleAnomalyAndKeepsTheMeasurement() throws Exception {
 		sendMeasurement(northDevice, 3.0, MEASURED_AT);
-		mvc.perform(get(ANOMALIES).param("status", "open"))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("status", "open"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(0));
 
 		long measurementId = sendMeasurement(northDevice, 7.5, LATER);
 
-		String body = mvc.perform(get(ANOMALIES).param("status", "open"))
+		String body = mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("status", "open"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].measurementId").value(measurementId))
@@ -115,10 +126,10 @@ class AnomalyApiTests {
 				.andReturn().getResponse().getContentAsString();
 		long anomalyId = ((Number) JsonPath.read(body, "$[0].id")).longValue();
 
-		mvc.perform(get(ANOMALIES + "/" + anomalyId))
+		mvc.perform(get(ANOMALIES + "/" + anomalyId).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(anomalyId));
-		mvc.perform(get("/api/measurements").param("simulatorId", String.valueOf(northDevice)))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("simulatorId", String.valueOf(northDevice)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(2))
 				.andExpect(jsonPath("$[1].id").value(measurementId))
@@ -130,28 +141,28 @@ class AnomalyApiTests {
 		sendMeasurement(northDevice, 7.5, MEASURED_AT);
 		long anomalyId = firstAnomalyId();
 
-		mvc.perform(post(ANOMALIES + "/" + anomalyId + "/acknowledgement")
+		mvc.perform(post(ANOMALIES + "/" + anomalyId + "/acknowledgement").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.header(AuditService.AUTHOR_HEADER, AUTHOR))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.acknowledged").value(true))
 				.andExpect(jsonPath("$.acknowledgedBy").value(AUTHOR))
 				.andExpect(jsonPath("$.acknowledgedAt").exists());
 
-		mvc.perform(post(ANOMALIES + "/" + anomalyId + "/acknowledgement")
+		mvc.perform(post(ANOMALIES + "/" + anomalyId + "/acknowledgement").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.header(AuditService.AUTHOR_HEADER, "altro.utente"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.errore").value(
 						startsWith("anomalia già presa in visione da " + AUTHOR)));
 
-		mvc.perform(get(ANOMALIES).param("status", "acknowledged"))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("status", "acknowledged"))
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].id").value(anomalyId));
-		mvc.perform(get(ANOMALIES).param("status", "open"))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("status", "open"))
 				.andExpect(jsonPath("$.length()").value(0));
-		mvc.perform(get(ANOMALIES))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(jsonPath("$.length()").value(1));
 
-		mvc.perform(get("/api/audit").param("entityType", "anomalia"))
+		mvc.perform(get("/api/audit").param("entityType", "anomalia").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].author").value(AUTHOR))
@@ -166,44 +177,47 @@ class AnomalyApiTests {
 		sendMeasurement(northDevice, 7.5, MEASURED_AT);
 		sendMeasurement(southDevice, 9.0, LATER);
 
-		mvc.perform(get(ANOMALIES))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(jsonPath("$.length()").value(2))
 				.andExpect(jsonPath("$[0].simulatorId").value(southDevice))
 				.andExpect(jsonPath("$[1].simulatorId").value(northDevice));
-		mvc.perform(get(ANOMALIES).param("buildingId", String.valueOf(north)))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("buildingId", String.valueOf(north)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].simulatorId").value(northDevice));
-		mvc.perform(get(ANOMALIES).param("simulatorId", String.valueOf(southDevice)))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("simulatorId", String.valueOf(southDevice)))
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].buildingId").value(south));
-		mvc.perform(get(ANOMALIES).param("from", LATER))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("from", LATER))
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].simulatorId").value(southDevice));
 	}
 
 	@Test
 	void rejectsInvalidFiltersAndUnknownAnomalies() throws Exception {
-		mvc.perform(get(ANOMALIES).param("status", "chiuse"))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("status", "chiuse"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errore").value("status deve essere uno tra open, acknowledged, all"));
-		mvc.perform(get(ANOMALIES).param("buildingId", String.valueOf(UNKNOWN_ID)))
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("buildingId", String.valueOf(UNKNOWN_ID)))
 				.andExpect(status().isUnprocessableEntity())
 				.andExpect(jsonPath("$.errore").value("edificio non trovato: " + UNKNOWN_ID));
-		mvc.perform(get(ANOMALIES + "/" + UNKNOWN_ID))
+		mvc.perform(get(ANOMALIES + "/" + UNKNOWN_ID).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.errore").value("anomalia non trovata: " + UNKNOWN_ID));
-		mvc.perform(post(ANOMALIES + "/" + UNKNOWN_ID + "/acknowledgement"))
+		mvc.perform(post(ANOMALIES + "/" + UNKNOWN_ID + "/acknowledgement").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isNotFound());
 	}
 
 	private long firstAnomalyId() throws Exception {
-		String body = mvc.perform(get(ANOMALIES)).andReturn().getResponse().getContentAsString();
+		String body = mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
+				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(body, "$[0].id")).longValue();
 	}
 
 	private long createId(String path, String body) throws Exception {
-		String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+		String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
+						.content(body))
 				.andExpect(status().isCreated())
 				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(response, "$.id")).longValue();
@@ -212,6 +226,7 @@ class AnomalyApiTests {
 	private void assign(long simulatorId, long buildingId) throws Exception {
 		mvc.perform(put("/api/simulators/" + simulatorId + "/assignment")
 						.contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.content("{\"buildingId\":" + buildingId + ",\"groupId\":null}"))
 				.andExpect(status().isOk());
 	}

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import it.energymonitor.backend.domain.RoleNames;
 import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.AuditLogRepository;
 import it.energymonitor.backend.persistence.repository.BuildingRepository;
@@ -16,6 +17,8 @@ import it.energymonitor.backend.persistence.repository.DeviceGroupRepository;
 import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
 import it.energymonitor.backend.persistence.repository.ThresholdRepository;
+import it.energymonitor.backend.service.JwtService;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -61,6 +65,13 @@ class AnomalyExplanationApiTests {
 	@Autowired
 	private AuditLogRepository auditRepository;
 
+	@Autowired
+	private JwtService jwtService;
+
+	private String bearer(String role) {
+		return "Bearer " + jwtService.CreateJWT("test@test.local", List.of(role));
+	}
+
 	private long device;
 
 	@BeforeEach
@@ -88,10 +99,10 @@ class AnomalyExplanationApiTests {
 		sendMeasurement(4.5, "2026-12-03T07:59:00Z");
 		long measurementId = sendMeasurement(7.5, "2026-12-03T08:00:00Z");
 		long anomalyId = firstAnomalyId();
-		String anomalyBefore = mvc.perform(get(ANOMALIES + "/" + anomalyId))
+		String anomalyBefore = mvc.perform(get(ANOMALIES + "/" + anomalyId).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andReturn().getResponse().getContentAsString();
 
-		mvc.perform(get(ANOMALIES + "/" + anomalyId + "/explanation"))
+		mvc.perform(get(ANOMALIES + "/" + anomalyId + "/explanation").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.anomalyId").value(anomalyId))
 				.andExpect(jsonPath("$.source").value("regole"))
@@ -104,32 +115,35 @@ class AnomalyExplanationApiTests {
 				.andExpect(jsonPath("$.text").value(not(containsString(IP))))
 				.andExpect(jsonPath("$.text").value(not(containsString(MAC))));
 
-		mvc.perform(get(ANOMALIES + "/" + anomalyId))
+		mvc.perform(get(ANOMALIES + "/" + anomalyId).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(result -> assertEquals(
 						anomalyBefore, result.getResponse().getContentAsString()));
-		mvc.perform(get("/api/measurements").param("simulatorId", String.valueOf(device)))
+		mvc.perform(get("/api/measurements").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)).param("simulatorId", String.valueOf(device)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(3))
 				.andExpect(jsonPath("$[2].id").value(measurementId))
 				.andExpect(jsonPath("$[2].value").value(7.5));
-		mvc.perform(get(ANOMALIES)).andExpect(jsonPath("$.length()").value(1));
+		mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))).andExpect(jsonPath("$.length()").value(1));
 	}
 
 	@Test
 	void unknownAnomalyIsNotFound() throws Exception {
-		mvc.perform(get(ANOMALIES + "/" + UNKNOWN_ID + "/explanation"))
+		mvc.perform(get(ANOMALIES + "/" + UNKNOWN_ID + "/explanation").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.errore").value("anomalia non trovata: " + UNKNOWN_ID));
 	}
 
 	private long firstAnomalyId() throws Exception {
-		String body = mvc.perform(get(ANOMALIES)).andReturn().getResponse().getContentAsString();
+		String body = mvc.perform(get(ANOMALIES).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
+				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(body, "$[0].id")).longValue();
 	}
 
 	private long createId(String path, String body) throws Exception {
-		String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+		String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
+						.content(body))
 				.andExpect(status().isCreated())
 				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(response, "$.id")).longValue();

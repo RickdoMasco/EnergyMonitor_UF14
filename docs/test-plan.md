@@ -190,7 +190,7 @@ misure, soglie ed eventi non vengono modificati.
 
 Nessuna ambiguità riscontrata sui requisiti testati.
 
-I casi che falliscono per mancanza di autenticazione (UC7 #1, UC8 #1) non hanno un bug report dedicato: il problema è tracciato come criticità C1 in [security-review.md](./security-review.md). Gli esiti "passa" fanno riferimento ai test automatici del backend:
+I casi UC7 #1 e UC8 #1 fallivano per mancanza di autenticazione (criticità C1 in [security-review.md](./security-review.md)) e passano dal lavoro RBAC (#87). Gli esiti "passa" fanno riferimento ai test automatici del backend:
 
 - **unit** in `backend/src/test/java/`: logica senza Spring né database
   (`BackendServiceTests` con repository simulati, `MacAddressTests`,

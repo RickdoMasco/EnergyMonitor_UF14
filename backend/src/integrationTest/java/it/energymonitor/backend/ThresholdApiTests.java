@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import it.energymonitor.backend.domain.RoleNames;
 import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.AuditLogRepository;
 import it.energymonitor.backend.persistence.repository.BuildingRepository;
@@ -15,6 +16,8 @@ import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
 import it.energymonitor.backend.persistence.repository.ThresholdRepository;
 import it.energymonitor.backend.service.AuditService;
+import it.energymonitor.backend.service.JwtService;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -59,6 +63,13 @@ class ThresholdApiTests {
 	@Autowired
 	private AuditLogRepository auditRepository;
 
+	@Autowired
+	private JwtService jwtService;
+
+	private String bearer(String role) {
+		return "Bearer " + jwtService.CreateJWT("test@test.local", List.of(role));
+	}
+
 	@BeforeEach
 	@AfterEach
 	void clearDatabase() {
@@ -88,7 +99,7 @@ class ThresholdApiTests {
 				.andReturn().getResponse().getContentAsString();
 		long id = ((Number) JsonPath.read(body, "$.id")).longValue();
 
-		mvc.perform(get(THRESHOLDS + "/" + id))
+		mvc.perform(get(THRESHOLDS + "/" + id).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.quantity").value("power"));
 
@@ -99,12 +110,16 @@ class ThresholdApiTests {
 				.andExpect(jsonPath("$.scopeId").doesNotExist())
 				.andExpect(jsonPath("$.active").value(false));
 
-		mvc.perform(get(THRESHOLDS))
+		mvc.perform(get(THRESHOLDS).header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1));
-		mvc.perform(get(THRESHOLDS).param("active", "true"))
+		mvc.perform(get(THRESHOLDS)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
+						.param("active", "true"))
 				.andExpect(jsonPath("$.length()").value(0));
-		mvc.perform(get(THRESHOLDS).param("active", "false"))
+		mvc.perform(get(THRESHOLDS)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
+						.param("active", "false"))
 				.andExpect(jsonPath("$[0].id").value(id));
 	}
 
@@ -119,7 +134,7 @@ class ThresholdApiTests {
 				"{\"quantity\":\"temperature\",\"scopeType\":\"ALL\",\"minValue\":15,\"maxValue\":30}")
 				.andExpect(status().isOk());
 
-		mvc.perform(get("/api/audit").param("entityType", "soglia"))
+		mvc.perform(get("/api/audit").param("entityType", "soglia").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(2))
 				.andExpect(jsonPath("$[0].author").value(AUTHOR))
@@ -171,7 +186,7 @@ class ThresholdApiTests {
 
 	@Test
 	void unknownThresholdIsNotFound() throws Exception {
-		mvc.perform(get(THRESHOLDS + "/999999"))
+		mvc.perform(get(THRESHOLDS + "/999999").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isNotFound());
 		save(put(THRESHOLDS + "/999999"), "{\"quantity\":\"power\",\"scopeType\":\"ALL\",\"maxValue\":3}")
 				.andExpect(status().isNotFound())
@@ -182,12 +197,14 @@ class ThresholdApiTests {
 			MockHttpServletRequestBuilder request,
 			String json) throws Exception {
 		return mvc.perform(request.header(AuditService.AUTHOR_HEADER, AUTHOR)
+				.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(json));
 	}
 
 	private long createBuilding() throws Exception {
 		String body = mvc.perform(post("/api/buildings").contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.content("{\"name\":\"Sede nord\"}"))
 				.andExpect(status().isCreated())
 				.andReturn().getResponse().getContentAsString();

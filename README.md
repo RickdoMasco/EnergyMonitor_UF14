@@ -87,8 +87,11 @@ cp config.json.example config.json
 ```
 
 Poi compila `config/dev.env` con i valori PostgreSQL e `config.json` con la
-chiave PrimeNG. I dettagli delle variabili sono in
-[docs/configuration.md](./docs/configuration.md).
+chiave PrimeNG. In `config/dev.env` vanno impostati anche `JWT_SECRET` (almeno
+32 byte, obbligatorio) e, per il primo accesso, `ADMIN_EMAIL` e
+`ADMIN_PASSWORD`: vedi
+[docs/API.md](./docs/API.md#autenticazione-e-ruoli). I dettagli delle altre
+variabili sono in [docs/configuration.md](./docs/configuration.md).
 
 ### Test
 

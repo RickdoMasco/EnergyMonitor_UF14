@@ -229,7 +229,7 @@ out`. Verifica: `UP`, e il secondo MAC in altro formato ora riceve
 - [ ] `.\backend\gradlew.bat -p backend check` (macOS e Linux: `./backend/gradlew -p backend check`) superato (unit + integrazione)
 - [ ] Immagine taggata con versione, non `latest` né `local`
 - [ ] ConfigMap allineata a `config/test.env`
-- [ ] Secret `energymonitor-postgres-secret` e `energymonitor-tls` presenti
+- [ ] Secret `energymonitor-postgres-secret` (con `JWT_SECRET`) e `energymonitor-tls` presenti
       (`kubectl get secret`)
 - [ ] Database `energymonitor_test` esistente
 

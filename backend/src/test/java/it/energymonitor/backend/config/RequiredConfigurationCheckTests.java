@@ -15,7 +15,8 @@ class RequiredConfigurationCheckTests {
 		MockEnvironment environment = new MockEnvironment()
 				.withProperty("POSTGRES_DB", "energymonitor")
 				.withProperty("POSTGRES_USER", "energymonitor")
-				.withProperty("POSTGRES_PASSWORD", "x");
+				.withProperty("POSTGRES_PASSWORD", "x")
+				.withProperty("JWT_SECRET", "x");
 
 		assertDoesNotThrow(() -> RequiredConfigurationCheck.verify(environment));
 	}
@@ -28,7 +29,7 @@ class RequiredConfigurationCheckTests {
 		IllegalStateException error = assertThrows(IllegalStateException.class,
 				() -> RequiredConfigurationCheck.verify(environment));
 
-		assertEquals("Configurazione mancante: POSTGRES_USER, POSTGRES_PASSWORD. "
+		assertEquals("Configurazione mancante: POSTGRES_USER, POSTGRES_PASSWORD, JWT_SECRET. "
 				+ "Impostare le variabili o il file config/<profilo>.env (vedi docs/configuration.md)",
 				error.getMessage());
 	}
@@ -38,7 +39,8 @@ class RequiredConfigurationCheckTests {
 		MockEnvironment environment = new MockEnvironment()
 				.withProperty("POSTGRES_DB", "energymonitor")
 				.withProperty("POSTGRES_USER", "energymonitor")
-				.withProperty("POSTGRES_PASSWORD", "  ");
+				.withProperty("POSTGRES_PASSWORD", "  ")
+				.withProperty("JWT_SECRET", "x");
 
 		IllegalStateException error = assertThrows(IllegalStateException.class,
 				() -> RequiredConfigurationCheck.verify(environment));

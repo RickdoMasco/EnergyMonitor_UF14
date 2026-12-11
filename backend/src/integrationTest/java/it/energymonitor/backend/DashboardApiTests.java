@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import it.energymonitor.backend.domain.RoleNames;
 import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.AuditLogRepository;
 import it.energymonitor.backend.persistence.repository.BuildingRepository;
@@ -15,8 +16,10 @@ import it.energymonitor.backend.persistence.repository.DeviceGroupRepository;
 import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
 import it.energymonitor.backend.persistence.repository.ThresholdRepository;
+import it.energymonitor.backend.service.JwtService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -58,6 +62,13 @@ class DashboardApiTests {
 
 	@Autowired
 	private AuditLogRepository auditRepository;
+
+	@Autowired
+	private JwtService jwtService;
+
+	private String bearer(String role) {
+		return "Bearer " + jwtService.CreateJWT("test@test.local", List.of(role));
+	}
 
 	private long north;
 	private long hvac;
@@ -104,7 +115,7 @@ class DashboardApiTests {
 
 	@Test
 	void listsBuildingsAndGroupsAsScopesOrderedByName() throws Exception {
-		mvc.perform(get(DASHBOARD + "/scopes"))
+		mvc.perform(get(DASHBOARD + "/scopes").header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.buildings.length()").value(2))
 				.andExpect(jsonPath("$.buildings[0].name").value("Archivio"))
@@ -119,7 +130,8 @@ class DashboardApiTests {
 
 	@Test
 	void buildingDashboardAggregatesItsDevices() throws Exception {
-		mvc.perform(get(DASHBOARD).param("scopeType", "building").param("scopeId", String.valueOf(north)))
+		mvc.perform(get(DASHBOARD).param("scopeType", "building").param("scopeId", String.valueOf(north))
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.kpis.length()").value(5))
 				.andExpect(jsonPath("$.kpis[0].label").value("Dispositivi online"))
@@ -151,7 +163,8 @@ class DashboardApiTests {
 
 	@Test
 	void groupDashboardOnlyIncludesTheGroupDevices() throws Exception {
-		mvc.perform(get(DASHBOARD).param("scopeType", "group").param("scopeId", String.valueOf(hvac)))
+		mvc.perform(get(DASHBOARD).param("scopeType", "group").param("scopeId", String.valueOf(hvac))
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.kpis[0].value").value("1 / 1"))
 				.andExpect(jsonPath("$.kpis[1].value").value(1))
@@ -164,21 +177,27 @@ class DashboardApiTests {
 
 	@Test
 	void rejectsInvalidScopeTypeAndUnknownScope() throws Exception {
-		mvc.perform(get(DASHBOARD).param("scopeType", "room").param("scopeId", String.valueOf(north)))
+		mvc.perform(get(DASHBOARD).param("scopeType", "room").param("scopeId", String.valueOf(north))
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errore").value("scopeType deve essere uno tra building, group"));
-		mvc.perform(get(DASHBOARD).param("scopeType", "building"))
+		mvc.perform(get(DASHBOARD).param("scopeType", "building")
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isBadRequest());
-		mvc.perform(get(DASHBOARD).param("scopeType", "building").param("scopeId", String.valueOf(UNKNOWN_ID)))
+		mvc.perform(get(DASHBOARD).param("scopeType", "building").param("scopeId", String.valueOf(UNKNOWN_ID))
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isUnprocessableEntity())
 				.andExpect(jsonPath("$.errore").value("edificio non trovato: " + UNKNOWN_ID));
-		mvc.perform(get(DASHBOARD).param("scopeType", "group").param("scopeId", String.valueOf(UNKNOWN_ID)))
+		mvc.perform(get(DASHBOARD).param("scopeType", "group").param("scopeId", String.valueOf(UNKNOWN_ID))
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR)))
 				.andExpect(status().isUnprocessableEntity())
 				.andExpect(jsonPath("$.errore").value("gruppo non trovato: " + UNKNOWN_ID));
 	}
 
 	private long createId(String path, String body) throws Exception {
-		String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+		String response = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
+						.content(body))
 				.andExpect(status().isCreated())
 				.andReturn().getResponse().getContentAsString();
 		return ((Number) JsonPath.read(response, "$.id")).longValue();
@@ -187,6 +206,7 @@ class DashboardApiTests {
 	private void assign(long simulatorId, Long buildingId, Long groupId) throws Exception {
 		mvc.perform(put("/api/simulators/" + simulatorId + "/assignment")
 						.contentType(MediaType.APPLICATION_JSON)
+						.header(HttpHeaders.AUTHORIZATION, bearer(RoleNames.ADMINISTRATOR))
 						.content("{\"buildingId\":" + buildingId + ",\"groupId\":" + groupId + "}"))
 				.andExpect(status().isOk());
 	}

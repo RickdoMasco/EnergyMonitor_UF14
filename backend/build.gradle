@@ -28,6 +28,7 @@ dependencyLocking {
 // Da togliere quando la versione di Spring Boot ne gestisce di uguali o più recenti.
 ext['tomcat.version'] = '11.0.25'
 ext['jackson-bom.version'] = '3.1.7'
+// Jackson 2 arriva solo da jjwt-jackson (lettura e scrittura dei JWT)
 // Dipendenze transitive dell'SDK Anthropic (spiegazione AI delle anomalie), stesse ragioni.
 ext['jackson-2-bom.version'] = '2.21.7'
 ext['opentelemetry.version'] = '1.67.0'
@@ -53,8 +54,17 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+	// Source: https://mvnrepository.com/artifact/io.jsonwebtoken/jjwt-api
+	implementation("io.jsonwebtoken:jjwt-api:0.13.0")
+	// Source: https://mvnrepository.com/artifact/io.jsonwebtoken/jjwt-impl
+	runtimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
+	// Source: https://mvnrepository.com/artifact/io.jsonwebtoken/jjwt-jackson
+	runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'com.anthropic:anthropic-java:3.3.0'
+	// Solo la libreria per l'hash BCrypt delle password, non il framework Spring Security
+	implementation 'org.springframework.security:spring-security-crypto'
 	runtimeOnly 'org.postgresql:postgresql'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
@@ -88,4 +98,9 @@ tasks.named('check') {
 // Il Dockerfile copia un solo jar: disabilita il jar "plain" non eseguibile
 tasks.named('jar') {
 	enabled = false
+}
+
+// Segreto JWT fittizio, valido solo per i test automatici: evita di ripeterlo in ogni test
+tasks.withType(Test).configureEach {
+	environment 'JWT_SECRET', 'segreto-solo-per-i-test-di-almeno-32-byte'
 }

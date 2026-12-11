@@ -1,11 +1,11 @@
 # API — Energy Monitor
 
-|              |                                              |
-| ------------ | -------------------------------------------- |
-| **Progetto** | _Energy Monitor — AlpEnergia Servizi S.p.A._ |
-| **Team**     | _TEnergy_                                    |
-| **Data**     | _14/10/2026_                                 |
-| **Versione** | _v0.1 — acquisizione misure (UC1)_           |
+|              |                                                   |
+| ------------ | ------------------------------------------------- |
+| **Progetto** | _Energy Monitor — AlpEnergia Servizi S.p.A._      |
+| **Team**     | _TEnergy_                                         |
+| **Data**     | _14/10/2026_                                      |
+| **Versione** | _v0.2 — acquisizione misure (UC1), login e ruoli_ |
 
 _Questa API v0.1 espone solo la registrazione dei dispositivi e l'acquisizione
 di misure; edificio e associazione edificio-dispositivo non sono ancora gestiti
@@ -14,8 +14,9 @@ da queste route. Il contratto implementato conserva i nomi tecnici
 architetturale v1 l'elemento è chiamato **dispositivo** e il suo identificativo
 è `deviceId`. Le route REST proposte per v1 sono in
 [architecture-v1.md](./architecture-v1.md) e non sono ancora implementate.
-L'API v0.1 non implementa login o autorizzazione degli utenti. I dati sono
-persistiti in PostgreSQL._
+Login e controllo dei ruoli sono descritti in
+[Autenticazione e ruoli](#autenticazione-e-ruoli). I dati sono persistiti in
+PostgreSQL._
 
 ## Vocabolario e passaggio alla proposta v1
 
@@ -56,6 +57,69 @@ Una violazione di un vincolo del database (per esempio IP, MAC o grandezza già
 presenti a causa di due richieste concorrenti) restituisce `409 Conflict` con
 il messaggio generico
 `{ "errore": "risorsa già presente o in conflitto con i dati esistenti" }`.
+
+## Autenticazione e ruoli
+
+Tutte le route sotto `/api` richiedono un token, tranne `POST /api/login` e
+`POST /api/measurements`. Il token si ottiene dal login e va inviato in ogni
+richiesta nell'header:
+
+```text
+Authorization: Bearer <accessToken>
+```
+
+Il controllo avviene lato server prima di eseguire l'operazione
+([AuthInterceptor.java](../backend/src/main/java/it/energymonitor/backend/security/AuthInterceptor.java)),
+non solo nascondendo le funzioni nell'interfaccia. Non usa Spring Security: è
+un interceptor di Spring MVC che legge l'annotazione `@RequireRole` sui metodi
+del controller.
+
+| Status             | Quando                                             | Corpo                                                         |
+| ------------------ | -------------------------------------------------- | ------------------------------------------------------------- |
+| `401 Unauthorized` | header assente o senza schema `Bearer`             | `{ "errore": "autenticazione richiesta" }`                    |
+| `401 Unauthorized` | token scaduto, manomesso o malformato              | `{ "errore": "token non valido o scaduto" }`                  |
+| `403 Forbidden`    | token valido, ma il ruolo non è tra quelli ammessi | `{ "errore": "ruolo non autorizzato per questa operazione" }` |
+
+I ruoli hanno nomi tecnici in inglese; nel dominio corrispondono agli attori di
+[use-cases.md](./use-cases.md). Il token contiene un solo ruolo: il modello
+dati ammette più ruoli per utente, ma questa versione ne assegna e ne verifica
+uno.
+
+| Nome tecnico    | Ruolo di dominio     |
+| --------------- | -------------------- |
+| `Administrator` | Amministratore       |
+| `Manager`       | Responsabile         |
+| `Operator`      | Operatore energetico |
+
+Matrice dei permessi. È la stessa regola scritta nel codice con le annotazioni
+`@RequireRole` di `BackendController` e verificata da `AuthApiTests`: se cambia
+una, va cambiata l'altra.
+
+| Endpoint                 | Senza token | Operatore (`Operator`) | Responsabile (`Manager`) | Amministratore (`Administrator`) |
+| ------------------------ | ----------- | ---------------------- | ------------------------ | -------------------------------- |
+| `POST /api/login`        | sì          | sì                     | sì                       | sì                               |
+| `GET /api/simulators`    | no, `401`   | sì                     | sì                       | sì                               |
+| `POST /api/simulators`   | no, `401`   | no, `403`              | no, `403`                | sì                               |
+| `POST /api/user`         | no, `401`   | no, `403`              | no, `403`                | sì                               |
+| `GET /api/roles`         | no, `401`   | no, `403`              | no, `403`                | sì                               |
+| `POST /api/measurements` | sì          | sì                     | sì                       | sì                               |
+
+Un endpoint nuovo sotto `/api` senza annotazione richiede comunque un token
+valido e accetta qualsiasi ruolo.
+
+`POST /api/measurements` è chiamato dal generatore di dati, che non è un
+utente: resta fuori dal login. L'autenticazione della sorgente (token per
+dispositivo) è un controllo separato, ancora da realizzare, descritto in
+[architecture-v1.md](./architecture-v1.md).
+
+Il token è un JWT firmato con HMAC-SHA256; contiene email, ruolo e scadenza.
+Le variabili `JWT_SECRET`, `JWT_TTL_SECONDS`, `ADMIN_EMAIL` e `ADMIN_PASSWORD`
+sono descritte in [configuration.md](./configuration.md).
+
+All'avvio `data.sql` inserisce i tre ruoli, se mancano. Se `ADMIN_EMAIL` e
+`ADMIN_PASSWORD` sono impostate e non esiste un utente con quella email, il
+backend crea anche il primo amministratore: serve perché creare utenti richiede
+già il ruolo `Administrator`. Le password sono salvate solo come hash BCrypt.
 
 ## Esiti di acquisizione e stato delle sorgenti
 
@@ -124,7 +188,8 @@ disponibile e configurato prima di avviare il backend.
 
 ### `POST /api/simulators`
 
-Registra un dispositivo che può inviare misure. La rotta mantiene il nome
+Registra un dispositivo che può inviare misure. Richiede il ruolo
+`Administrator`. La rotta mantiene il nome
 legacy `/simulators` per compatibilità con il contratto v0.1; la route
 proposta per la v1 è `POST /api/v1/devices`.
 
@@ -155,7 +220,8 @@ registrati, e il controllo sul MAC confronta la forma canonica
 
 ### `GET /api/simulators`
 
-Elenca i dispositivi registrati. La route proposta per la v1 è
+Elenca i dispositivi registrati. Richiede un utente autenticato, con
+qualsiasi ruolo. La route proposta per la v1 è
 `GET /api/v1/devices`.
 
 **Risposte**
@@ -236,6 +302,71 @@ chiama `deviceId`.
 | `400 Bad Request`            | campo obbligatorio mancante, troppo lungo, valore non finito, JSON non valido o dispositivo disattivato | `{ "errore": "quantity è obbligatorio" }`                                                                                     |
 | `422 Unprocessable Content`  | richiesta corretta ma riferita a un dispositivo non registrato                                          | `{ "errore": "simulatore non trovato: 99" }`                                                                                  |
 | `415 Unsupported Media Type` | il Content-Type non è JSON                                                                              | `{ "errore": "Content-Type deve essere application/json" }`                                                                   |
+
+### `POST /api/login`
+
+Verifica email e password e restituisce il token. Non richiede autenticazione.
+
+**Corpo della richiesta**
+
+```json
+{ "email": "admin@example.com", "password": "..." }
+```
+
+**Risposte**
+
+| Status             | Quando                                              | Corpo (esempio)                                                                                             |
+| ------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `200 OK`           | credenziali corrette                                | `{ "accessToken": "eyJ...", "tokenType": "Bearer", "email": "admin@example.com", "role": "Administrator" }` |
+| `401 Unauthorized` | email sconosciuta, password errata o campi mancanti | `{ "errore": "Email o password errati" }`                                                                   |
+
+Il messaggio del `401` è lo stesso in tutti i casi, per non rivelare quali
+email sono registrate.
+
+### `POST /api/user`
+
+Crea un utente e gli assegna un ruolo. Richiede il ruolo `Administrator`.
+
+**Corpo della richiesta**
+
+```json
+{
+    "nome": "Mario",
+    "cognome": "Rossi",
+    "email": "mario.rossi@example.com",
+    "password": "...",
+    "roleId": 3
+}
+```
+
+Tutti i campi sono obbligatori. `roleId` è l'`id` di un ruolo restituito da
+`GET /api/roles`. La password viene salvata solo come hash BCrypt.
+
+**Risposte**
+
+| Status                      | Quando                            | Corpo (esempio)                                                                                                                             |
+| --------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `201 Created`               | utente creato                     | `{ "user": { "Id": 2, "nome": "Mario", "cognome": "Rossi", "email": "mario.rossi@example.com" }, "role": { "id": 3, "name": "Operator" } }` |
+| `401` / `403`               | token assente o ruolo non ammesso | vedi [Autenticazione e ruoli](#autenticazione-e-ruoli)                                                                                      |
+| `409 Conflict`              | email già registrata              | `{ "errore": "risorsa già presente o in conflitto con i dati esistenti" }`                                                                  |
+| `422 Unprocessable Content` | un campo obbligatorio manca       | `{ "errore": "richiesta non valida: ...", "campi": { "email": "..." } }`                                                                    |
+
+La risposta non contiene mai la password né il suo hash.
+
+Limiti noti di questa versione: un `roleId` inesistente restituisce `500`
+invece di un errore `4xx`; formato dell'email e lunghezza della password non
+sono controllati dal backend.
+
+### `GET /api/roles`
+
+Elenca i ruoli assegnabili. Richiede il ruolo `Administrator`.
+
+**Risposte**
+
+| Status        | Quando                            | Corpo (esempio)                                                                                           |
+| ------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `200 OK`      | elenco disponibile                | `[{ "id": 1, "name": "Administrator" }, { "id": 2, "name": "Manager" }, { "id": 3, "name": "Operator" }]` |
+| `401` / `403` | token assente o ruolo non ammesso | vedi [Autenticazione e ruoli](#autenticazione-e-ruoli)                                                    |
 
 ### `GET /api/measurements`
 
@@ -750,6 +881,17 @@ Ogni modifica è scritta anche nel log del backend
 > [PlatformHealthTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/PlatformHealthTests.java):
 > stato `UP` senza dettagli sui componenti e nessun altro endpoint Actuator
 > esposto (`/actuator/env`, `/actuator/beans` → `404`).
+>
+> Login, ruoli e protezione degli endpoint →
+> [AuthApiTests.java](../backend/src/integrationTest/java/it/energymonitor/backend/AuthApiTests.java):
+> `401` senza token o con token non valido, `403` con ruolo non ammesso,
+> registrazione dispositivo e gestione utenti solo per `Administrator`,
+> password salvata come hash BCrypt, email duplicata (`409`), acquisizione
+> misure fuori dal login.
+> [AuthInterceptorTests.java](../backend/src/test/java/it/energymonitor/backend/security/AuthInterceptorTests.java)
+> e
+> [JwtServiceTests.java](../backend/src/test/java/it/energymonitor/backend/service/JwtServiceTests.java):
+> token scaduto o manomesso, segreto troppo corto.
 >
 > Client di riferimento: il [simulatore di dispositivi](../simulator/README.md) usa
 > `GET`/`POST /api/simulators` (con `Authorization: Bearer` se è impostato `SIMULATOR_TOKEN`)

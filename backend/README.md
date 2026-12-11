@@ -13,6 +13,13 @@ principale è organizzato in controller API (`api`), logica applicativa
 I comandi seguenti partono dalla root del repository. Prima di avviare il
 backend, crea `config/dev.env` copiando il template `.env.example` e valorizza
 le variabili PostgreSQL (vedi [docs/configuration.md](../docs/configuration.md)).
+Nello stesso file imposta `JWT_SECRET`, una stringa casuale di almeno 32
+byte che firma i token di login: senza, o se è più corta, il backend non
+parte. Per il primo accesso imposta anche `ADMIN_EMAIL` e `ADMIN_PASSWORD`:
+all'avvio il backend crea quell'utente con ruolo `Administrator`, se non
+esiste già. Dettagli in
+[docs/API.md](../docs/API.md#autenticazione-e-ruoli).
+
 Per lo sviluppo locale senza un PostgreSQL già installato, avvia il database
 Docker (stesso comando su Windows, macOS e Linux):
 
