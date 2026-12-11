@@ -3,6 +3,8 @@ package it.energymonitor.backend.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.List;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
@@ -22,16 +24,16 @@ class JwtServiceTests {
 	void tokenCarriesEmailAndRole() {
 		JwtService service = new JwtService(SECRET, TTL_SECONDS);
 
-		Claims claims = service.parseAndValidate(service.CreateJWT(EMAIL, RoleNames.MANAGER)).getPayload();
+		Claims claims = service.parseAndValidate(service.CreateJWT(EMAIL, List.of(RoleNames.MANAGER))).getPayload();
 
 		assertEquals(EMAIL, claims.getSubject());
-		assertEquals(RoleNames.MANAGER, claims.get("role", String.class));
+		assertEquals(List.of(RoleNames.MANAGER), claims.get("roles", List.class));
 	}
 
 	@Test
 	void rejectsExpiredToken() {
 		String expired = new JwtService(SECRET, ALREADY_EXPIRED_TTL_SECONDS)
-				.CreateJWT(EMAIL, RoleNames.OPERATOR);
+				.CreateJWT(EMAIL, List.of(RoleNames.OPERATOR));
 
 		JwtService service = new JwtService(SECRET, TTL_SECONDS);
 
@@ -41,7 +43,7 @@ class JwtServiceTests {
 	@Test
 	void rejectsTokenSignedWithAnotherSecret() {
 		String forged = new JwtService(OTHER_SECRET, TTL_SECONDS)
-				.CreateJWT(EMAIL, RoleNames.ADMINISTRATOR);
+				.CreateJWT(EMAIL, List.of(RoleNames.ADMINISTRATOR));
 
 		JwtService service = new JwtService(SECRET, TTL_SECONDS);
 

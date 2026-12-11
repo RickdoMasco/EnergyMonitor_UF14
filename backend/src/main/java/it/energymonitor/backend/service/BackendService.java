@@ -131,11 +131,17 @@ public class BackendService {
 		 */
 		List <UserRole> userWithRoles = new ArrayList<UserRole>();
 
+
 		//ricavare tutte le RoleEntity che hanno l'id corrispondente al ruolo inviato dal client e salvare il collegamento tra user e role(j) nel DB,
 		//dove j rappresenta il singolo ruolo tra la lista di ruoli dati dall'utente
 		for(int i=0; i<requestRoleIds.size(); i++){
+
+			//costante utilizzata per implementare il messaggio d'errore
+			final Long currentRoleId = requestRoleIds.get(i);
+
 			//ricerca della RoleEntity nel DB in base al suo id
-			RoleEntity role = roleRepo.findById(requestRoleIds.get(i)).orElseThrow(() -> new RuntimeException("Ruolo non trovato con id"));
+			RoleEntity role = roleRepo.findById(requestRoleIds.get(i))
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Uno dei ruoli specificati non è stato trovato: " + currentRoleId + " . Gli id ammessi per i ruoli sono: 1 ; 2; 3"));
 			userRoles.add(role);
 
 			//Salvataggio nel DB di un nuovo collegamento tra l'utente ed uno dei suoi ruoli

@@ -25,6 +25,8 @@ public final class BackendRequests {
 	public static final String EMAIL_PATTERN = "^[A-Za-z0-9]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,6}$";
 	public static final int MIN_SIZE_PASSWORD = 8;
 	public static final int MAX_SIZE_PASSWORD = 64;
+	public static final int MIN_ROLES_QUANTITY = 1;
+	public static final int MAX_ROLES_QUANTITY = 3;
 
 
 
@@ -87,6 +89,7 @@ public final class BackendRequests {
 		@NotNull String password,
 
 		//Un'utente deve necessariamente avere almeno un ruolo e massimo 3 ruoli. Questo campo contiente tutti i possibili ruoli che un utente può assumere
-		@NotNull List<Long> roleIds 	
+		@Size(min = MIN_ROLES_QUANTITY, max = MAX_ROLES_QUANTITY, message = "Un'utente dev'essere creato con almeno 1 e massimo 3 ruoli.")
+		List<Long> roleIds 	
 	){}
 }

@@ -49,12 +49,13 @@ export class Login {
 
             },
             error: (err: Ierror) => {
-                  this.messageService.add({
+                this.messageService.add({
                     severity: 'error',
                     summary: '',
-                    detail: err.errore,
+                    detail: err.error.errore || err.error.campi.email || err.error.campi.password, 
                     life: 6000
                 });
+                
             }
         });
     }
