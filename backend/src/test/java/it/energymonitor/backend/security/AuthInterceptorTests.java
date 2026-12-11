@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import it.energymonitor.backend.domain.RoleNames;
 import it.energymonitor.backend.service.JwtService;
 import org.junit.jupiter.api.Test;
@@ -95,6 +98,29 @@ class AuthInterceptorTests {
 		MockHttpServletRequest preflight = new MockHttpServletRequest("OPTIONS", "/api/simulators");
 
 		assertTrue(interceptor.preHandle(preflight, response, handler("administratorOnly")));
+	}
+
+	@Test
+	void letsUnauthenticatedMeasurementIngestionThrough() throws Exception {
+		MockHttpServletRequest ingestion = new MockHttpServletRequest("POST", "/api/measurements");
+
+		assertTrue(interceptor.preHandle(ingestion, response, handler("anyAuthenticated")));
+	}
+
+	@Test
+	void rejectsUnauthenticatedMeasurementHistoryRead() throws Exception {
+		assertStatus(HttpStatus.UNAUTHORIZED, new MockHttpServletRequest("GET", "/api/measurements"),
+				"anyAuthenticated");
+	}
+
+	@Test
+	void rejectsTokenWithoutRolesClaim() throws Exception {
+		String tokenWithoutRoles = Jwts.builder()
+				.subject(EMAIL)
+				.signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+				.compact();
+
+		assertStatus(HttpStatus.UNAUTHORIZED, requestWithToken(tokenWithoutRoles), "anyAuthenticated");
 	}
 
 	private void assertStatus(HttpStatus expected, MockHttpServletRequest request, String methodName)

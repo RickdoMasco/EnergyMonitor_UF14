@@ -32,6 +32,7 @@ public class AuthInterceptor implements HandlerInterceptor {
 	private static final String MISSING_TOKEN_MESSAGE = "autenticazione richiesta";
 	private static final String INVALID_TOKEN_MESSAGE = "token non valido o scaduto";
 	private static final String FORBIDDEN_MESSAGE = "ruolo non autorizzato per questa operazione";
+	private static final String INGESTION_PATH = "/api/measurements";
 
 	private final JwtService jwtService;
 
@@ -42,6 +43,10 @@ public class AuthInterceptor implements HandlerInterceptor {
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
 		
 		if (!(handler instanceof HandlerMethod method) || HttpMethod.OPTIONS.matches(request.getMethod())) {
+			return true;
+		}
+
+		if (isPublicIngestion(request)) {
 			return true;
 		}
 
@@ -75,7 +80,7 @@ public class AuthInterceptor implements HandlerInterceptor {
 		} catch (JwtException | IllegalArgumentException exception) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_TOKEN_MESSAGE);
 		}
-		if (roles.size() == 0 || roles == null) {
+		if (roles == null || roles.isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_TOKEN_MESSAGE);
 		}
 		
@@ -104,6 +109,18 @@ public class AuthInterceptor implements HandlerInterceptor {
 
 		return true; // endpoint senza annotazione: basta il token valido
 
+	}
+
+	private boolean isPublicIngestion(HttpServletRequest request) {
+		if (!HttpMethod.POST.matches(request.getMethod())) {
+			return false;
+		}
+		String path = request.getRequestURI();
+		String contextPath = request.getContextPath();
+		if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
+			path = path.substring(contextPath.length());
+		}
+		return INGESTION_PATH.equals(path);
 	}
 }
 

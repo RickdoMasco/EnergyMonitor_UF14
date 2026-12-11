@@ -135,6 +135,11 @@ class AuthApiTests {
 				.andExpect(status().isUnauthorized());
 		mvc.perform(post("/api/user").contentType(MediaType.APPLICATION_JSON).content(newUserBody()))
 				.andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/measurements"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.errore").value("autenticazione richiesta"));
+		mvc.perform(get("/api/measurements/latest"))
+				.andExpect(status().isUnauthorized());
 	}
 
 	@Test
