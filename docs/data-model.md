@@ -4,7 +4,7 @@ Questo schema E/R è stato creato con le informazioni contenute nei file: use-ca
 
 Le identità degli utenti sono rappresentate da una sola entità **Utente**. Amministratore, Responsabile e Operatore energetico sono ruoli assegnati agli utenti, non entità distinte. La relazione tra Utente e Ruolo è molti-a-molti: una persona può ricoprire più ruoli e ciascun ruolo può essere assegnato a più utenti, in linea con gli attori descritti in [use-cases.md](./use-cases.md).
 
-L'entità Utente conserva i dati anagrafici e l'indirizzo e-mail, oltre all'hash della password (`passwordHash`); non conserva la password in chiaro. In registrazione o salvataggio, Spring Security `PasswordEncoder` con BCrypt genera l'hash tramite `encode(...)`. Al login, `matches(...)` confronta la password inserita con l'hash persistito: la password non viene decifrata. Questo è il modello e il comportamento previsti; il backend non è ancora allineato e la documentazione non implica che autenticazione o persistenza BCrypt siano già implementate.
+L'entità Utente conserva i dati anagrafici e l'indirizzo e-mail, oltre all'hash della password (`passwordHash`); non conserva la password in chiaro. In registrazione o salvataggio, il `PasswordEncoder` BCrypt (libreria `spring-security-crypto`, usata senza il framework Spring Security) genera l'hash tramite `encode(...)`. Al login, `matches(...)` confronta la password inserita con l'hash persistito: la password non viene decifrata. Il backend implementa questo comportamento in `BackendService` (`createUser`, `login`); i permessi per ruolo sono descritti in [API.md](./API.md#autenticazione-e-ruoli).
 
 Il termine **dispositivo** identifica l'elemento anagrafico a cui sono associate le misure e, nel modello v1, l'edificio di appartenenza. Il dispositivo può essere alimentato da un generatore di dati simulati oppure, in futuro, da una sorgente reale. IP e MAC sono identificativi obbligatori e univoci del dispositivo (nel codice: `@NotBlank`/`@Pattern` su `CreateSimulator` e vincoli `NOT NULL`/`UNIQUE` su `sensor_simulators`); `deviceId` è l'identificativo applicativo usato nei payload proposti dall'architettura v1.
 
@@ -26,13 +26,18 @@ Il modello qui descritto è concettuale: l'implementazione API v0.1 è più limi
 
 - **Utente**: entità unica per tutte le persone che accedono al sistema. Comprende almeno ID, Nome, Cognome, Email univoca e `passwordHash`. La password in chiaro è usata solo nel flusso di autenticazione e non viene persistita.
 - **Ruolo**: catalogo dei ruoli applicativi (Amministratore, Responsabile, Operatore energetico), separato dall'identità dell'utente. La relazione molti-a-molti Utente-Ruolo consente a una stessa persona di avere più ruoli.
-- **Password e autenticazione**: salvare esclusivamente il risultato di `passwordEncoder.encode(password)` con un `PasswordEncoder` Spring Security configurato per BCrypt. Per il login usare `passwordEncoder.matches(passwordInserita, passwordHashSalvato)`; non è prevista né possibile una decifratura dell'hash. Implementazione demandata all'allineamento futuro del backend.
+- **Password e autenticazione**: salvare esclusivamente il risultato di `passwordEncoder.encode(password)` con il `PasswordEncoder` BCrypt della libreria `spring-security-crypto`. Per il login usare `passwordEncoder.matches(passwordInserita, passwordHashSalvato)`; non è prevista né possibile una decifratura dell'hash.
 - **Grandezza**: si è ipotizzato che la grandezza (temperatura, potenza, tensione, ecc…) di una misurazione possa essere un’entità perché, al momento di una misurazione, la Soglia relativa al dispositivo che ha emesso quella misura oppure relativa ad uno specifico edificio punterà all'ID 1 (nella tabella Grandezza), e, allo stesso tempo, La Misurazione punterà anch’essa all'ID 1 (nella tabella Grandezza).
   Quando arriva quindi una misurazione, il database usa questo ID condiviso per fare un abbinamento matematico ed esatto tra la soglia impostata (sul singolo dispositivo o sull’intero edificio) e la misurazione appena ricevuta, sapendo con assoluta certezza che entrambe le tabelle stanno parlando dello stesso identico concetto.
 - **Dispositivo**: gli attributi “indirizzo IP” ed “indirizzo MAC” sono stati inseriti per “soddisfare” il requisito che richiede che l’infrastruttura sia predisposta ad una futura implementazione con sensori reali; sono obbligatori e univoci. Lo stato della sorgente è descritto da tre attributi aggiornati a ogni invio di un dispositivo registrato: **UltimoContatto** (`lastContactAt`, data/ora dell'ultimo invio, accettato o rifiutato), **UltimoEsito** (`lastOutcome`, `ACCEPTED` o `REJECTED`) e **MotivoUltimoEsito** (`lastOutcomeReason`, motivo dell'ultimo rifiuto). L'attributo **Funzionante** (`functioning`) vale `true` alla registrazione e oggi non viene aggiornato dagli invii: non va usato per valutare lo stato della sorgente (vedi [API.md](./API.md#esiti-di-acquisizione-e-stato-delle-sorgenti)).
 - **Misurazione**: **DataMisura** (`measuredAt`) è l'istante in cui la misura è stata rilevata, inviato dalla sorgente; se la sorgente non lo invia, il backend usa l'ora di ricezione. Non è quindi la data di inserimento del record nel database.
-- **A.I**: questa entità è stata creata per tenere traccia di tutte le analisi/commenti/descrizioni che l’A.I che si è scelto di implementare nel sistema fornisce sulle anomalie generate, in modo da aiutare l’operatore energetico . Tuttavia non sono ancora chiari quali potrebbero essere degli attributi plausibili per queste entità. *** DA CONFERMARE ***
-  Un’alternativa a questa soluzione potrebbe essere quella di inserire un campo dentro l’entità Anomalia che contiene la descrizione prodotta dall’AI ??? *** DA CONFERMARE ***
+- **A.I** (decisione 03/12/2026): la spiegazione **non viene persistita**. È calcolata a ogni
+  richiesta da `GET /api/anomalies/{id}/explanation` partendo dall'anomalia e dalle misure
+  esistenti, quindi non serve una tabella dedicata e i dati originali restano inalterati. Se il
+  cliente chiederà di conservare le spiegazioni (per esempio per audit), si aggiungerà una tabella
+  `anomaly_explanations` (anomalia, testo, fonte, modello, data/ora) senza toccare le altre.
+  La spiegazione generata dall'AI resta solo in memoria nel backend, per non ripetere la
+  chiamata a pagamento sulla stessa anomalia: non è una persistenza e si perde al riavvio.
 - **Dashboard**: La dashboard non è considerabile un’entità in quanto è solamente una parte dell’applicativo che si occuperà di mostrare i dati ricevuti dal backend, ma non è tracciabile come entità, in quanto non svolge nessuna funzione ma è solamente un insieme aggregato di dati già salvati in altre tabelle del DB.
 
 ---
@@ -207,20 +212,81 @@ Il modello qui descritto è concettuale: l'implementazione API v0.1 è più limi
 
 ---
 
-## Corrispondenza con le tabelle implementate (v0.1)
+## Corrispondenza con le tabelle implementate
 
-Il backend v0.1 implementa solo Dispositivo, Grandezza e Misurazione; le
-tabelle sono generate da Hibernate a partire dalle entità JPA in
+Il backend implementa Dispositivo, Grandezza, Misurazione, Edificio, Gruppo e
+il registro delle modifiche (audit); le tabelle sono generate da Hibernate a partire dalle entità JPA in
 `backend/src/main/java/it/energymonitor/backend/persistence/entity/`.
 
-| Entità logica | Tabella             | Entità JPA              | Colonne (attributo logico → colonna)                                                                                                                                                                                                                                              |
-| ------------- | ------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dispositivo   | `sensor_simulators` | `SensorSimulatorEntity` | deviceId → `id`; IndirizzoIP → `ip_address` (NOT NULL, UNIQUE); IndirizzoMAC → `mac_address` (NOT NULL, UNIQUE); Funzionante → `functioning`; UltimoContatto → `last_contact_at`; UltimoEsito → `last_outcome` (`ACCEPTED`/`REJECTED`); MotivoUltimoEsito → `last_outcome_reason` |
-| Grandezza     | `quantities`        | `QuantityEntity`        | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100 caratteri)                                                                                                                                                                                                                    |
-| Misurazione   | `measurements`      | `MeasurementEntity`     | ID → `id`; dispositivo → `simulator_id` (FK); grandezza → `quantity_id` (FK); Valore → `measurement_value`; UnitaDiMisura → `unit` (max 32 caratteri); DataMisura → `measured_at`                                                                                                 |
+| Entità logica         | Tabella             | Entità JPA              | Colonne (attributo logico → colonna)                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------- | ------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dispositivo           | `sensor_simulators` | `SensorSimulatorEntity` | deviceId → `id`; IndirizzoIP → `ip_address` (NOT NULL, UNIQUE); IndirizzoMAC → `mac_address` (NOT NULL, UNIQUE); Funzionante → `functioning`; UltimoContatto → `last_contact_at`; UltimoEsito → `last_outcome` (`ACCEPTED`/`REJECTED`); MotivoUltimoEsito → `last_outcome_reason`; edificio → `building_id` (FK nullable); gruppo → `group_id` (FK nullable)                                                                                                                                   |
+| Grandezza             | `quantities`        | `QuantityEntity`        | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100 caratteri)                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Misurazione           | `measurements`      | `MeasurementEntity`     | ID → `id`; dispositivo → `simulator_id` (FK); grandezza → `quantity_id` (FK); Valore → `measurement_value`; UnitaDiMisura → `unit` (max 32 caratteri); DataMisura → `measured_at`; indice `idx_measurements_simulator_measured_at` su (`simulator_id`, `measured_at`) per storico e ultimi valori per dispositivo                                                                                                                                                                              |
+| Edificio              | `buildings`         | `BuildingEntity`        | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100); Indirizzo → `address` (max 200)                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Gruppo di dispositivi | `device_groups`     | `DeviceGroupEntity`     | ID → `id`; Nome → `name` (NOT NULL, UNIQUE, max 100)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Soglia                | `thresholds`        | `ThresholdEntity`       | ID → `id`; grandezza → `quantity` (NOT NULL, max 100 caratteri, minuscolo); Ambito → `scope_type` (`ALL`/`BUILDING`/`DEVICE`, NOT NULL); bersaglio → `scope_id` (id edificio o dispositivo, NULL per `ALL`); ValoreMinimo → `min_value`; ValoreMassimo → `max_value`; Attiva → `active`; DataCreazioneSoglia → `created_at`; DataModifica → `updated_at`                                                                                                                                       |
+| Anomalia              | `anomalies`         | `AnomalyEntity`         | ID → `id`; misura → `measurement_id` (FK verso `measurements`, NOT NULL); soglia → `threshold_id` (FK verso `thresholds`, NOT NULL); Tipo → `type` (`BELOW_MIN`/`ABOVE_MAX`); Grandezza → `quantity` (max 100); ValoreMisurato → `measured_value`; UnitaDiMisura → `unit` (max 32); LimiteSuperato → `limit_value`; DataEvento → `occurred_at` (indice); DataGenerazione → `created_at`; PresaVisioneDa → `acknowledged_by` (nullable, max 100); PresaVisioneIl → `acknowledged_at` (nullable) |
+| Modifica (audit)      | `audit_log`         | `AuditLogEntity`        | ID → `id`; DataOra → `occurred_at`; Autore → `author`; Azione → `action`; TipoEntità → `entity_type`; IdEntità → `entity_id`; ValorePrecedente → `previous_value`; ValoreNuovo → `new_value` (max 1000)                                                                                                                                                                                                                                                                                        |
 
-Le altre entità (Utente, Ruolo, Edificio, Soglia, Anomalia, A.I., ecc.) non
-hanno ancora una tabella nel backend.
+Le altre entità (Utente, Ruolo, A.I., ecc.) non hanno ancora
+una tabella nel backend.
+
+Un dispositivo appartiene al massimo a un edificio e a un gruppo; entrambe le
+chiavi sono facoltative, così un dispositivo può essere registrato prima di
+essere assegnato. La disattivazione usa la colonna esistente `functioning`
+(`false` = disattivato): le misure restano, ma il dispositivo non ne accetta
+di nuove. `audit_log` non ha chiavi esterne verso le entità tracciate, così
+la storia resta anche se un elemento viene modificato.
+
+`mac_address` contiene il MAC in forma canonica (`AA:BB:CC:DD:EE:FF`), così il
+vincolo UNIQUE vale anche per lo stesso MAC scritto in un altro formato
+([bug-report-01](bug-report-01.md)).
+
+`thresholds` è una tabella nuova: Hibernate (`ddl-auto=update`) la crea all'avvio senza toccare i
+dati esistenti. La grandezza è salvata come testo normalizzato e non come chiave esterna verso
+`quantities`, perché una soglia si può configurare prima che arrivi la prima misura di quella
+grandezza; l'abbinamento con le misure avviene per nome senza distinguere maiuscole e minuscole.
+`scope_id` non è una chiave esterna perché può riferirsi a due tabelle diverse (`buildings` o
+`sensor_simulators`): l'esistenza del bersaglio è controllata dal servizio in creazione e modifica.
+L'ambito `ALL` (tutti i dispositivi) risponde alla domanda 6 in attesa del cliente; più soglie
+possono valere insieme sulla stessa misura (per esempio una su tutti i dispositivi e una
+sull'edificio). Autore e azione della configurazione (AzioneEseguita) sono nella tabella `audit_log`.
+
+Una **Misurazione** genera zero o più **Anomalie**
+(una per soglia violata); una **Soglia** è collegata a zero o più **Anomalie**.
+Grandezza, valore, unità e limite sono copiati nell'anomalia al momento della
+generazione, così l'anomalia resta leggibile anche se la soglia cambia. Tabella
+nuova: creata da Hibernate (`ddl-auto=update`) senza toccare le tabelle esistenti.
+Un'anomalia è "da gestire" finché `acknowledged_at` è nullo.
+
+## Evoluzione dello schema
+
+**Scelta attuale:** `spring.jpa.hibernate.ddl-auto=update`. All'avvio
+Hibernate confronta le entità JPA con il database e crea le tabelle o le
+colonne che mancano.
+
+**Perché, per ora:**
+
+- lo schema cambia a ogni sprint (mancano ancora Edificio, Soglia, Anomalia,
+  Utente) e i dati attuali sono solo di sviluppo e di prova;
+- non c'è niente da migrare: DEV e TEST si possono ricreare da zero;
+- una sola fonte di verità, le entità JPA, senza tenere allineati a mano
+  script SQL ed entità mentre il modello è ancora instabile.
+
+**Cosa non fa `update`, e quando smettere di usarlo:**
+
+- non cancella e non rinomina colonne: rinominare un campo lascia la colonna
+  vecchia nel database;
+- non trasforma i dati esistenti (per esempio non normalizza i MAC salvati
+  prima di bug-report-01);
+- non lascia traccia di quale versione dello schema gira in ogni ambiente.
+
+Prima di avere dati da conservare (un ambiente di produzione, o dati di TEST
+che non si possono ricreare) si passa a migrazioni versionate con Flyway: uno
+script `V<n>__descrizione.sql` per ogni cambiamento, applicato all'avvio, e
+`ddl-auto=validate`. Così Hibernate controlla che le entità corrispondano allo
+schema, ma non lo modifica.
 
 ---
 

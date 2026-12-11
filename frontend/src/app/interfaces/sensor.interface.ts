@@ -8,4 +8,6 @@ export interface Sensor {
   lastContactAt: string | null;
   lastOutcome: IngestionOutcome | null;
   lastOutcomeReason: string | null;
+  buildingId?: number | null;
+  groupId?: number | null;
 }

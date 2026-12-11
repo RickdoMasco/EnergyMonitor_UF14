@@ -8,8 +8,8 @@ const envPath = path.join(envDir, 'environment.ts');
 try {
   const configFile = fs.readFileSync(configPath, 'utf8');
   const config = JSON.parse(configFile);
-  
-  const licenseKey = config.license || ''; 
+
+  const licenseKey = config.license || '';
 
   if (!fs.existsSync(envDir)) {
     fs.mkdirSync(envDir, { recursive: true });
@@ -23,8 +23,11 @@ try {
 
   fs.writeFileSync(envPath, envConfigFile, 'utf8');
   console.log(`\x1b[32m%s\x1b[0m`, `environment.ts generato con successo con la chiave PrimeUI!`);
-
 } catch (error) {
-  console.error(`\x1b[31m%s\x1b[0m`, `Errore durante la generazione dell'environment.ts:`, error.message);
+  console.error(
+    `\x1b[31m%s\x1b[0m`,
+    `Errore durante la generazione dell'environment.ts:`,
+    error.message,
+  );
   process.exit(1);
 }

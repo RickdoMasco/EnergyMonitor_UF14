@@ -1,8 +1,10 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
+import { ToastModule } from 'primeng/toast';
+import { Header } from './header/header';
 
 @Component({
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, ToastModule, Header],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

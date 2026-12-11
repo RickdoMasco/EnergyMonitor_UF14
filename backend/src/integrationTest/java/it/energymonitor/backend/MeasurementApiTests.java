@@ -15,6 +15,7 @@ import it.energymonitor.backend.api.BackendController;
 import it.energymonitor.backend.api.RequestOutcomeLogger;
 import it.energymonitor.backend.domain.IngestionOutcome;
 import it.energymonitor.backend.domain.ValidationLimits;
+import it.energymonitor.backend.persistence.repository.AnomalyRepository;
 import it.energymonitor.backend.persistence.repository.MeasurementRepository;
 import it.energymonitor.backend.persistence.repository.QuantityRepository;
 import it.energymonitor.backend.persistence.repository.SensorSimulatorRepository;
@@ -26,29 +27,24 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @SpringBootTest
+@Import(PostgresTestcontainerConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
 class MeasurementApiTests {
 
-	@DynamicPropertySource
-	static void configureDatasource(DynamicPropertyRegistry registry) {
-		registry.add("spring.datasource.url",
-				() -> "jdbc:h2:mem:energymonitor_test;DB_CLOSE_DELAY=-1");
-		registry.add("spring.datasource.username", () -> "sa");
-		registry.add("spring.datasource.password", () -> "");
-	}
-
 	@Autowired
 	private BackendService service;
+
+	@Autowired
+	private AnomalyRepository anomalyRepository;
 
 	@Autowired
 	private MeasurementRepository measurementRepository;
@@ -276,6 +272,18 @@ class MeasurementApiTests {
 				.andExpect(jsonPath("$.errore").exists());
 	}
 
+	// Regressione bug-report-01: stesso MAC scritto con separatori e maiuscole diversi
+	@Test
+	void rejectsDuplicateMacAddressWrittenInAnotherFormat() throws Exception {
+		createSimulator("{\"ipAddress\":\"192.168.1.10\",\"macAddress\":\"AA:BB:CC:DD:EE:FF\"}");
+		mvc.perform(post("/api/simulators")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"ipAddress\":\"192.168.1.11\",\"macAddress\":\"aa-bb-cc-dd-ee-ff\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.errore").exists());
+		assertEquals(1, simulatorRepository.count());
+	}
+
 	@Test
 	void acceptsSimulatorWithLowercaseMacAndColonSeparators() throws Exception {
 		createSimulator("{\"ipAddress\":\"192.168.1.10\",\"macAddress\":\"aa:bb:cc:dd:ee:ff\"}");
@@ -303,6 +311,7 @@ class MeasurementApiTests {
 	}
 
 	private void clearDatabase() {
+		anomalyRepository.deleteAll();
 		measurementRepository.deleteAll();
 		quantityRepository.deleteAll();
 		simulatorRepository.deleteAll();

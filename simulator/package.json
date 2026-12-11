@@ -1,0 +1,14 @@
+{
+    "name": "energy-monitor-simulator",
+    "version": "1.1.0",
+    "description": "Simulatore di dispositivi EnergyMonitor: invia misure al backend tramite le API REST",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=20"
+    },
+    "scripts": {
+        "start": "node simulator.js",
+        "test": "node --test"
+    }
+}

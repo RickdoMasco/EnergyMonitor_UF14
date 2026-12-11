@@ -1,0 +1,8 @@
+# File generati da npm
+package-lock.json
+
+# YAML di infrastruttura: restano con l'indentazione a 2 spazi usata dagli esempi
+# di Kubernetes e Docker Compose (la configurazione condivisa ne userebbe 4)
+k8s/
+docker-compose.yml
+.github/ISSUE_TEMPLATE/config.yml
