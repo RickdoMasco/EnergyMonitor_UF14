@@ -31,10 +31,15 @@ import it.energymonitor.backend.persistence.repository.UserRoleRepository;
 
 import lombok.RequiredArgsConstructor;
 
+import java.lang.System.Logger;
 import java.security.Key;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Objects;
+
+// import org.hibernate.engine.jdbc.env.internal.LobCreationLogging_.logger;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -87,36 +92,86 @@ public class BackendService {
 	}
 
 
+	/**
+	 * Creazione di un nuovo utente e associazione con i ruoli che gli sono stati assegnati dal client.
+	 * @param request -- l'oggetto che arriva dal client e che segue la struttura di BackendRequests.CreateUser
+	 * @return una lista di DTO di UserRole, ovvero tutte le righe (dove compare quell'utente) nella tabella UserRole, ovvero 
+	 * tutte le associazioni utente-ruolo
+	 */
 	@Transactional 
-	public UserRole createUser (CreateUser request){ 
+	public List <UserRole> createUser (CreateUser request){ 
+		/**
+		 * Salvataggio dell'utente:
+		 */
 		String nome = request.nome();
 		String cognome = request.cognome();
 		String email = request.email();
 		String password = request.password();
 
-		Long roleId = request.roleId();
-
-		RoleEntity role = roleRepo.findById(roleId).orElseThrow(() -> new RuntimeException("Ruolo non trovato con id: " + roleId));
-
 		UserEntity user = userRepo.save(new UserEntity(nome, cognome, email, passwordEncoder.encode(password)));
 
-		UserRoleEntity userRole = new UserRoleEntity(user, role);
-
-		userRoleRepo.save(userRole);
 		
-		return toUserRole(userRole);
+		
+		/**
+		 * Associazione del utente ai suoi ruoli:
+		 */
+		
+		/**
+		 * List contenente gli Id dei ruoli inviati dal client
+		 */
+		List<Long> requestRoleIds = request.roleIds();
+		
+	    /**
+		 * List che contiene tutte le RoleEntity che corrispondono (per id) ai ruoli associati a quell'utente dal client
+		 */
+		List <RoleEntity> userRoles = new ArrayList<RoleEntity>();
+
+		/**
+		 * List che contiene tutti i collegamente tra il collegamenti user e role, ovvero tutti record di UserRole associati a quell'utente
+		 */
+		List <UserRole> userWithRoles = new ArrayList<UserRole>();
+
+
+		//ricavare tutte le RoleEntity che hanno l'id corrispondente al ruolo inviato dal client e salvare il collegamento tra user e role(j) nel DB,
+		//dove j rappresenta il singolo ruolo tra la lista di ruoli dati dall'utente
+		for(int i=0; i<requestRoleIds.size(); i++){
+
+			//costante utilizzata per implementare il messaggio d'errore
+			final Long currentRoleId = requestRoleIds.get(i);
+
+			//ricerca della RoleEntity nel DB in base al suo id
+			RoleEntity role = roleRepo.findById(requestRoleIds.get(i))
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Uno dei ruoli specificati non è stato trovato: " + currentRoleId + " . Gli id ammessi per i ruoli sono: 1 ; 2; 3"));
+			userRoles.add(role);
+
+			//Salvataggio nel DB di un nuovo collegamento tra l'utente ed uno dei suoi ruoli
+			UserRoleEntity userRole = userRoleRepo.save(new UserRoleEntity(user, userRoles.get(i)));
+
+			//Salvataggio di quel collegamento dentro la List da restituire all'utente
+			userWithRoles.add(toUserRole(userRole));
+		}
+
+		return userWithRoles;
 	}
 	
 
 	/**
+	 * Gestione del login dell'utente: controllo credenziali e restituzione di un token 
+	 * che gli permetterà di visitare le pagine ed effettuare le azioni che i suoi ruoli gli permettono
 	 * @param request un oggetto che segue la strutta del DTO di richiesta esclusivo per il login (definito dentro BackendController.java)
 	 * @return un oggetto di tipo tokenResponse che rappresenta il token restituito al client
 	 */
 	public tokenResponse login (loginRequest request){
+		/**
+		 * Controllo sull'esistenza di quell'utente
+		 */
 		UserEntity userExist = userRepo.findByEmail(request.email())
 			.orElseThrow(() -> new ResponseStatusException(
 				HttpStatus.UNAUTHORIZED, "Email o password errati"));
 	
+		/**
+		 * Controllo sulla validità della password inserita 
+		 */
 		String password =  request.password();
 		if (!passwordEncoder.matches(password, userExist.getPasswordHash())) {
 			throw new ResponseStatusException(
@@ -124,21 +179,25 @@ public class BackendService {
         	);
    		}
 		
-		//Ricerca del ruolo dell'utente a cui deve venire generato il token:
-		UserRoleEntity userExistRole = userRoleRepo.findByUser(userExist)
-			.orElseThrow(() -> new ResponseStatusException(
-				HttpStatus.UNAUTHORIZED, "Email o password errati"));
+		/**
+		 * Ricerca dei ruoli dell'utente a cui deve venire generato il token:
+		*/
+		List <UserRoleEntity> userExistRoles = userRoleRepo.findByUser(userExist);
 
-		String userRole = userExistRole.getRole().getName();
+		/**
+		 * List dei ruoli associati all'utente: questa List costituirà poi una parte dei claims del token
+		 */
+		List <String> userRoles = new ArrayList<String>();
 
-
-		//Generazione del token per quell'utente:
-		String token = JWT.CreateJWT(request.email(), userRole);
+		for (int i=0; i<userExistRoles.size(); i++){
+			userRoles.add(userExistRoles.get(i).getRole().getName());
+		}
 		
-		//Restituisco il token al client:
-		return new tokenResponse(token, "Bearer", userExist.getEmail(), userRole);
-
-		// return toUser(userExist);
+		//Generazione del token per quell'utente:
+		String token = JWT.CreateJWT(request.email(), userRoles);
+		
+		//Restituzione del token al client:
+		return new tokenResponse(token, "Bearer", userExist.getEmail(), userRoles);
 	}
 		
 

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import it.energymonitor.backend.domain.RoleNames;
 import it.energymonitor.backend.service.JwtService;
 import org.junit.jupiter.api.Test;
@@ -55,7 +57,7 @@ class AuthInterceptorTests {
 
 	@Test
 	void rejectsTamperedToken() throws Exception {
-		String token = jwtService.CreateJWT(EMAIL, RoleNames.ADMINISTRATOR);
+		String token = jwtService.CreateJWT(EMAIL, List.of(RoleNames.ADMINISTRATOR));
 
 		assertStatus(HttpStatus.UNAUTHORIZED, requestWithToken(token + "x"), "anyAuthenticated");
 	}
@@ -63,7 +65,7 @@ class AuthInterceptorTests {
 	@Test
 	void rejectsExpiredToken() throws Exception {
 		String expired = new JwtService(SECRET, ALREADY_EXPIRED_TTL_SECONDS)
-				.CreateJWT(EMAIL, RoleNames.ADMINISTRATOR);
+				.CreateJWT(EMAIL, List.of(RoleNames.ADMINISTRATOR));
 
 		assertStatus(HttpStatus.UNAUTHORIZED, requestWithToken(expired), "anyAuthenticated");
 	}
@@ -105,7 +107,7 @@ class AuthInterceptorTests {
 	}
 
 	private MockHttpServletRequest requestWithRole(String role) {
-		return requestWithToken(jwtService.CreateJWT(EMAIL, role));
+		return requestWithToken(jwtService.CreateJWT(EMAIL, List.of(role)));
 	}
 
 	private MockHttpServletRequest requestWithToken(String token) {

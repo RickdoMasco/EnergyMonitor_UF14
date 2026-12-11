@@ -29,7 +29,7 @@ export class AddNewUser implements OnInit{
         cognome: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(15)]],
         email: ['', [Validators.required, Validators.email, Validators.minLength(1), Validators.maxLength(40)]],
         password: ['', [Validators.required, Validators.minLength(1)]],
-        roleId: ['', Validators.required]
+        roleIds: ['', [Validators.required]]
     });
 
     //Creazione di un nuovo utente 
@@ -40,9 +40,10 @@ export class AddNewUser implements OnInit{
                 this.messageService.add({
                     severity: 'success',
                     summary: 'Utente salvato con successo',
-                    detail: "Email: " + this.formUser.value.email + " Ruolo: " + this.formUser.value.roleId,
+                    detail: "Email: " + this.formUser.value.email + " Ruolo: " + this.formUser.value.roleIds,
                     life: 6000
                 })
+                this.formUser.reset();
             },
             error: (err) => {
                 this.messageService.add({
@@ -53,7 +54,7 @@ export class AddNewUser implements OnInit{
                 });
             }
         });
-        this.formUser.reset();
+       
     }
 
     Irole:Role | undefined;
@@ -66,7 +67,6 @@ export class AddNewUser implements OnInit{
         this.http.get('/api/roles').subscribe({
             next: (response: any) => {
                 for (let i = 0; i < response.length; i++){
-                    console.log("Ruolo: " + response[i].name + " con id:" + response[i].id + " aggiunto alla lista");
                     this.Roles[i] = response[i];
                 }
             }

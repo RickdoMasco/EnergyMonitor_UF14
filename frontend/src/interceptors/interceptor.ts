@@ -12,7 +12,7 @@ export const interceptor: HttpInterceptorFn = (req, next) => {
   //Accede al localstorage e preleva il token JWT salvato quando è stato fatto il login:
   const JWT = localStorage.getItem('token');
 
-  if (!(JWT == null)){  //Controllo sulla presenza effettiva del token
+  if (!(JWT === null)){  //Controllo sulla presenza effettiva del token
 
     //Se il token è effettivamente presente, viene "modificata" la richiesta originale aggiungendo il JWT nell'header
     const newRequestWithJWT = req.clone({setHeaders:{

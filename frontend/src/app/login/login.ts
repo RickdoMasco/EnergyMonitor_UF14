@@ -10,6 +10,7 @@ import { MessageService } from 'primeng/api';
 import { CommonModule } from '@angular/common';
 import { homePage } from '../home-page/home-page';
 import { Ilogin } from '../interfaces/login.interface';
+import { Ierror } from '../interfaces/ierror';
 import { AuthService } from '../services/auth-service';
 
 @Component({
@@ -39,21 +40,22 @@ export class Login {
             next: (res: Ilogin) => {
                 this.messageService.add({
                     severity: 'success',
-                    summary: 'Login effettuato come: ' + res.role + '!',
+                    summary: 'Login effettuato come: ' + res.roles + '!',
                     detail:'ciao ' + res.email + '!',
                     life: 6000
                 });
 
-                this.authService.authenticate(res.role, res.accessToken, res.email)
+                this.authService.authenticate(res.roles, res.accessToken, res.email)
 
             },
-            error: (err) => {
-                  this.messageService.add({
+            error: (err: Ierror) => {
+                this.messageService.add({
                     severity: 'error',
-                    summary: err,
-                    detail: '',
+                    summary: '',
+                    detail: err.error.errore || err.error.campi.email || err.error.campi.password, 
                     life: 6000
                 });
+                
             }
         });
     }

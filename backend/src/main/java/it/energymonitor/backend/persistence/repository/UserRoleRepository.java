@@ -15,5 +15,5 @@ public interface UserRoleRepository extends JpaRepository<UserRoleEntity, UserRo
     
     Optional<UserRoleEntity> findById(UserRoleId id); //restituisce, tra tutti i record della tabella "UserRole", il record la cui chiave primaria corrisponde a quella data come parametro
 
-    Optional<UserRoleEntity> findByUser(UserEntity user);
+    List<UserRoleEntity> findByUser(UserEntity user);
 }

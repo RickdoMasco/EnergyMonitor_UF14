@@ -29,7 +29,7 @@
     <i class="pi pi-chart-line text-3xl"></i>
   </button>
 
-  @if (!(userRole() == "Operator" || userRole() == "Manger")){
+  @if (checkUserRole("Administrator") === true){
   <button
     pButton
     type="button"
@@ -42,7 +42,8 @@
   </button>
   }
 
-  @if (!(userRole() == "Operator" || userRole() == "Manger")){
+  <!-- @if(checkUserRole("Administrator")) -->
+  @if(checkUserRole("Administrator")){
   <button
     pButton
     type="button"

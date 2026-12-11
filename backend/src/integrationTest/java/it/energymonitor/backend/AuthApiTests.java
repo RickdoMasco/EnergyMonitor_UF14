@@ -75,7 +75,7 @@ class AuthApiTests {
 		simulatorRepository.deleteAll();
 		for (UserEntity user : userRepository.findAll()) {
 			if (!ADMIN_EMAIL.equals(user.getEmail())) {
-				userRoleRepository.findByUser(user).ifPresent(userRoleRepository::delete);
+				userRoleRepository.findByUser(user).forEach(userRoleRepository::delete);
 				userRepository.delete(user);
 			}
 		}
@@ -98,7 +98,7 @@ class AuthApiTests {
 				.andExpect(jsonPath("$.accessToken").isNotEmpty())
 				.andExpect(jsonPath("$.tokenType").value("Bearer"))
 				.andExpect(jsonPath("$.email").value(ADMIN_EMAIL))
-				.andExpect(jsonPath("$.role").value(RoleNames.ADMINISTRATOR));
+				.andExpect(jsonPath("$.roles").value(RoleNames.ADMINISTRATOR));
 	}
 
 	@Test
@@ -186,10 +186,10 @@ class AuthApiTests {
 	void administratorCreatesUserWhoCanThenLogIn() throws Exception {
 		mvc.perform(createUser(newUserBody(), adminTokenFromLogin()))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.user.email").value(NEW_USER_EMAIL))
-				.andExpect(jsonPath("$.role.name").value(RoleNames.OPERATOR))
-				.andExpect(jsonPath("$.user.password").doesNotExist())
-				.andExpect(jsonPath("$.user.passwordHash").doesNotExist());
+				.andExpect(jsonPath("$[0].user.email").value(NEW_USER_EMAIL))
+				.andExpect(jsonPath("$[0].role.name").value(RoleNames.OPERATOR))
+				.andExpect(jsonPath("$[0].user.password").doesNotExist())
+				.andExpect(jsonPath("$[0].user.passwordHash").doesNotExist());
 
 		UserEntity saved = userRepository.findByEmail(NEW_USER_EMAIL).orElseThrow();
 		assertNotEquals(NEW_USER_PASSWORD, saved.getPasswordHash());
@@ -197,7 +197,7 @@ class AuthApiTests {
 
 		mvc.perform(login(NEW_USER_EMAIL, NEW_USER_PASSWORD))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.role").value(RoleNames.OPERATOR));
+				.andExpect(jsonPath("$.roles[0]").value(RoleNames.OPERATOR));
 	}
 
 	@Test
@@ -243,13 +243,13 @@ class AuthApiTests {
 	}
 
 	private String bearer(String role) {
-		return "Bearer " + jwtService.CreateJWT(role.toLowerCase() + "@test.local", role);
+		return "Bearer " + jwtService.CreateJWT(role.toLowerCase() + "@test.local", List.of(role));
 	}
 
 	private String newUserBody() {
 		Long operatorRoleId = roleRepository.findByName(RoleNames.OPERATOR).orElseThrow().getId();
 		return """
-				{"nome":"Mario","cognome":"Rossi","email":"%s","password":"%s","roleId":%d}
+				{"nome":"Mario","cognome":"Rossi","email":"%s","password":"%s","roleIds":[%d]}
 				""".formatted(NEW_USER_EMAIL, NEW_USER_PASSWORD, operatorRoleId);
 	}
 }
