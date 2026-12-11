@@ -12,7 +12,7 @@ describe('AddNewUser', () => {
   beforeEach(async () => {
     const httpMock = {
       post: vi.fn().mockReturnValue(of({})),
-      get: vi.fn().mockReturnValue(of([]))
+      get: vi.fn().mockReturnValue(of([])),
     };
 
     await TestBed.configureTestingModule({
@@ -20,8 +20,8 @@ describe('AddNewUser', () => {
       providers: [
         MessageService,
         { provide: HttpClient, useValue: httpMock },
-        { provide: Router, useValue: { navigate: vi.fn() } }
-      ]
+        { provide: Router, useValue: { navigate: vi.fn() } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AddNewUser);

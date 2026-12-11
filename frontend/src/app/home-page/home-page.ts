@@ -31,29 +31,26 @@ export class homePage {
   private readonly messageService = inject(MessageService);
   private readonly fb = inject(FormBuilder);
 
-  private authService = inject(AuthService)
+  private authService = inject(AuthService);
 
   /**
-     * Writable signal che contiente il valore del signal (relativo al ruolo) di authService; 
-     * Utilizzato per gestire in modo dinamico i componenti della homepage
-  */
+   * Writable signal che contiente il valore del signal (relativo al ruolo) di authService;
+   * Utilizzato per gestire in modo dinamico i componenti della homepage
+   */
   userRole = this.authService.userRoles;
-  
-  checkUserRole(roleToMatch: string){
-    if(!(this.authService.readRolesFromStorage().includes(roleToMatch))){
-      return false
-    } else{
-      return true
+
+  checkUserRole(roleToMatch: string) {
+    if (!this.authService.readRolesFromStorage().includes(roleToMatch)) {
+      return false;
+    } else {
+      return true;
     }
-    
   }
-  
+
   /**
    * Writable signal per l'UI
    */
   userEmail = this.authService.userEmail;
-
-  
 
   visible = false;
   submitting = false;
@@ -91,8 +88,6 @@ export class homePage {
       },
     });
   }
-
-  
 
   private showValidationToast(): void {
     const details: string[] = [];

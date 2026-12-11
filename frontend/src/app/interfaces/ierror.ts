@@ -1,9 +1,9 @@
 export interface Ierror {
-    error: {
-        errore:string
-        campi: {
-            email: string
-            password: string
-        }
-    }
+  error: {
+    errore: string;
+    campi: {
+      email: string;
+      password: string;
+    };
+  };
 }

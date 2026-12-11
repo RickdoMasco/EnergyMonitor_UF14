@@ -11,7 +11,7 @@ describe('Login', () => {
 
   beforeEach(async () => {
     const httpMock = {
-      post: vi.fn().mockReturnValue(of({}))
+      post: vi.fn().mockReturnValue(of({})),
     };
 
     await TestBed.configureTestingModule({
@@ -19,8 +19,8 @@ describe('Login', () => {
       providers: [
         MessageService,
         { provide: HttpClient, useValue: httpMock },
-        { provide: Router, useValue: { navigate: vi.fn() } }
-      ]
+        { provide: Router, useValue: { navigate: vi.fn() } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Login);

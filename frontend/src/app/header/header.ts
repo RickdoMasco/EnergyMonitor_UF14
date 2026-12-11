@@ -8,32 +8,30 @@ import { AuthService } from '../services/auth-service';
   templateUrl: './header.html',
 })
 export class Header {
-    private authService = inject(AuthService)
+  private authService = inject(AuthService);
 
-    /**
-     * Writable signal che contiente il valore del signal (relativo ai ruoli) di authService
-     */
-    userRole = this.authService.userRoles;
+  /**
+   * Writable signal che contiente il valore del signal (relativo ai ruoli) di authService
+   */
+  userRole = this.authService.userRoles;
 
-    /**
-     * Writable signal che contiente il valore del signal di authService
-     */
-    userEmail = this.authService.userEmail;
+  /**
+   * Writable signal che contiente il valore del signal di authService
+   */
+  userEmail = this.authService.userEmail;
 
-    
-    //btnLogoutHidden: boolean = true;
-    // a(){
-    //     if(this.authService.userEmail() != null){
-    //         this.btnLogoutVisible = true;
-    //     }
-    // }
-    
+  //btnLogoutHidden: boolean = true;
+  // a(){
+  //     if(this.authService.userEmail() != null){
+  //         this.btnLogoutVisible = true;
+  //     }
+  // }
 
-    /**
-     * Chiama AuthService
-     */
-    logout(){
-        this.authService.clearAuth();
-        //this.btnLogoutHidden = true
-    }
+  /**
+   * Chiama AuthService
+   */
+  logout() {
+    this.authService.clearAuth();
+    //this.btnLogoutHidden = true
+  }
 }

@@ -15,53 +15,41 @@ import { Anomalies } from './anomalies/anomalies';
 export const routes: Routes = [
   { path: '', component: Login, title: 'Login' },
 
-  { path: 'home', 
-    component: homePage,
-    canActivate: [loginGuard], 
-    title: 'Home' },
+  { path: 'home', component: homePage, canActivate: [loginGuard], title: 'Home' },
 
-  { path: 'active-sensors',
+  {
+    path: 'active-sensors',
     component: activeSensors,
     canActivate: [permissionGuard],
-    title: 'Sensori-Attivi' },
+    title: 'Sensori-Attivi',
+  },
 
-  { path: 'dashboard',
-    component: Dashboard,
+  { path: 'dashboard', component: Dashboard, canActivate: [permissionGuard], title: 'Dashboard' },
+
+  {
+    path: 'add-new-user',
+    component: AddNewUser,
     canActivate: [permissionGuard],
-    title: 'Dashboard' },
+    title: 'Nuovo utente',
+  },
 
-
-  { path: 'add-new-user', 
-    component: AddNewUser, 
-    canActivate: [permissionGuard],
-    title: 'Nuovo utente' },
-
-  { path: 'edifici', 
+  {
+    path: 'edifici',
     component: Buildings,
-    canActivate: [permissionGuard], 
-    title: 'Edifici e gruppi' 
+    canActivate: [permissionGuard],
+    title: 'Edifici e gruppi',
   },
 
-  { path: 'stato-sorgenti', 
-    component: SourceStatusPage, 
+  {
+    path: 'stato-sorgenti',
+    component: SourceStatusPage,
     canActivate: [permissionGuard],
-    title: 'Stato delle sorgenti' 
+    title: 'Stato delle sorgenti',
   },
 
-  { path: 'misure', 
-    component: Measurements, 
-    canActivate: [permissionGuard],
-    title: 'Misure' },
+  { path: 'misure', component: Measurements, canActivate: [permissionGuard], title: 'Misure' },
 
-  { path: 'soglie',
-    component: Thresholds, 
-    canActivate: [permissionGuard],
-    title: 'Soglie' 
-  },
+  { path: 'soglie', component: Thresholds, canActivate: [permissionGuard], title: 'Soglie' },
 
-  { path: 'anomalie', 
-    component: Anomalies, 
-    canActivate: [permissionGuard],
-    title: 'Anomalie' 
-  },
+  { path: 'anomalie', component: Anomalies, canActivate: [permissionGuard], title: 'Anomalie' },
 ];

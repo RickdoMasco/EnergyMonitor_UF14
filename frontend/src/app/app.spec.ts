@@ -6,7 +6,7 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [MessageService]
+      providers: [MessageService],
     }).compileComponents();
   });
 

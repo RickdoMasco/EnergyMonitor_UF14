@@ -11,5 +11,4 @@ import { Header } from './header/header';
 })
 export class App {
   protected readonly title = signal('EnergyMonitorFrontEnd');
-
 }
